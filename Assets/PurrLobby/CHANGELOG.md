@@ -1,3 +1,10 @@
+# [1.2.0-beta.12](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.11...v1.2.0-beta.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* Strip edgegap ([4f31bb7](https://github.com/PurrNet/PurrLobby/commit/4f31bb79d04f1c45ea645aa9ac654052f93669ff))
+
 # [1.2.0-beta.11](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.10...v1.2.0-beta.11) (2026-11-23)
 
 
