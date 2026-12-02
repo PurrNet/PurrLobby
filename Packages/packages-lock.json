@@ -1,15 +1,5 @@
 {
   "dependencies": {
-    "com.edgegap.unity-servers-plugin": {
-      "version": "https://github.com/edgegap/edgegap-unity-plugin.git#partner/purrnet-source",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {
-        "com.unity.nuget.newtonsoft-json": "3.2.1",
-        "com.unity.modules.uielements": "1.0.0"
-      },
-      "hash": "391967a3787e4952690e17da06b5a7d58b3dcfbf"
-    },
     "com.heroiclabs.nakama-unity": {
       "version": "https://github.com/heroiclabs/nakama-unity.git?path=/Packages/Nakama",
       "depth": 0,
