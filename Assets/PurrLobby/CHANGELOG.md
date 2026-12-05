@@ -1,3 +1,10 @@
+# [1.2.0-beta.13](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.12...v1.2.0-beta.13) (2026-12-05)
+
+
+### Bug Fixes
+
+* unload the game scene when leaving to the menu ([a72b174](https://github.com/PurrNet/PurrLobby/commit/a72b1741533275a49b94a566ebb90d3b36ce082a))
+
 # [1.2.0-beta.12](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.11...v1.2.0-beta.12) (2026-12-02)
 
 
