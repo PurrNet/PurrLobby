@@ -550,6 +550,9 @@ namespace PurrNet.Lobby
                     _manager.StopServer();
                 if (_manager.isClient)
                     _manager.StopClient();
+
+                if (!isDedicatedServer && !string.IsNullOrEmpty(_menuScene))
+                    EndGameSceneManager();
             }
 
             if (_orchestrator != null && _orchestrator.activeLobby != null)
@@ -571,6 +574,24 @@ namespace PurrNet.Lobby
             }
 
             SceneManager.LoadSceneAsync(_menuScene);
+        }
+
+        /// <summary>
+        /// Ends a <see cref="NetworkManager"/> that came with the game scene now, instead of when the menu
+        /// replaces the scene some frames later. Until then its scene cleanup on disconnect would reload its
+        /// original scene, the game scene, on top of the menu (always with DontDestroyOnLoad, where the manager
+        /// outlives the game scene). A manager from another scene, such as a bootstrap scene, is left alone.
+        /// </summary>
+        private void EndGameSceneManager()
+        {
+            if (!_manager)
+                return;
+
+            var gameScene = gameObject.scene;
+            if (!gameScene.IsValid() || _manager.originalScene != gameScene)
+                return;
+
+            Destroy(_manager.gameObject);
         }
     }
 }
