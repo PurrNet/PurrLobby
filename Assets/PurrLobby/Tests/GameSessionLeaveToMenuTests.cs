@@ -148,6 +148,51 @@ namespace PurrNet.Lobby.Tests
                 $"cleanup={cleanup}, dontDestroyOnLoad={dontDestroyOnLoad}");
         }
 
+        /// <summary>
+        /// When the host goes away, a client keeps the game scene while it tries to reconnect, then returns to
+        /// the menu. The manager's scene cleanup must not tear the game scene down (or load it again) meanwhile.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator HostGoesAway_ClientReconnectsInPlace_ThenReturnsToMenu(
+            [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup,
+            [Values(false, true)] bool dontDestroyOnLoad)
+        {
+            var client = default(NetworkManager);
+            yield return LoadGame(m => client = m);
+            Configure(client, cleanup, dontDestroyOnLoad: false);
+
+            var server = SpawnServerManager(client);
+            // In one process both managers share the scenes: keep the stand-in host's own cleanup out of them.
+            server.SetNetworkRules(CreateRules(server.networkRules, SceneCleanupMode.Off));
+            server.StartServer();
+            yield return WaitUntil(() => server.isServer, 10f, "server start");
+
+            if (dontDestroyOnLoad)
+                Object.DontDestroyOnLoad(client.gameObject);
+
+            client.StartClient();
+            yield return WaitUntil(() => client.clientState == ConnectionState.Connected && client.localPlayer != default,
+                10f, "client connect");
+
+            var session = GameSession.instance;
+            Assert.IsTrue(session, "no GameSession in the game scene");
+            var settings = new SerializedObject(session);
+            settings.FindProperty("_reconnectTimeout").floatValue = 2f;
+            settings.FindProperty("_reconnectInterval").floatValue = 0.5f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            LogAssert.ignoreFailingMessages = true;
+            server.StopServer();
+
+            yield return WaitUntil(() => session && session.isReconnecting, 5f, "the client to start reconnecting");
+            yield return new WaitForSecondsRealtime(1f);
+            CollectionAssert.AreEquivalent(new[] { GameScene }, LoadedSceneNames(), "while reconnecting");
+
+            yield return WaitUntil(() => IsLoaded(MenuScene), 10f, "the menu after giving up");
+            yield return new WaitForSecondsRealtime(2f);
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), "after giving up");
+        }
+
         [UnityTest]
         public IEnumerator HostLeaveToMenu_KeepsObjectsSharingTheManager(
             [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup)
@@ -162,6 +207,73 @@ namespace PurrNet.Lobby.Tests
 
             Assert.IsFalse(SteamManagerStandIn.destroyed, "leaving destroyed a component on the manager's GameObject");
             CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), $"cleanup={cleanup}");
+        }
+
+        /// <summary>
+        /// After leaving, the menu must be able to start the next game the way LobbyView does:
+        /// load the game scene, then connect through the allocator. With DontDestroyOnLoad (a SteamManager on
+        /// the manager's object) the first manager carries over and the new game scene's copy steps aside.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LeaveToMenu_ThenHostAgain_StartsTheNextGame(
+            [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup,
+            [Values(false, true)] bool steamManagerOnManager)
+        {
+            var first = default(NetworkManager);
+            yield return LoadGame(m => first = m);
+            Configure(first, cleanup, dontDestroyOnLoad: false);
+            if (steamManagerOnManager)
+                first.gameObject.AddComponent<SteamManagerStandIn>();
+
+            yield return StartHost(first);
+            yield return LeaveAndSettle();
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), "after the first game");
+            if (steamManagerOnManager)
+                Assert.AreSame(_rules, first.networkRules, "the carried-over manager is not back on its own rules");
+
+            // The next game, as the lobby starts it.
+            var errors = new List<string>();
+            void OnLog(string condition, string stack, LogType type)
+            {
+                if (type is LogType.Error or LogType.Exception)
+                    errors.Add(condition);
+            }
+
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                var second = default(NetworkManager);
+                yield return LoadGame(m => second = m);
+
+                if (steamManagerOnManager)
+                {
+                    Assert.AreSame(first, second, "the carried-over manager was replaced");
+                }
+                else
+                {
+                    Configure(second, cleanup, dontDestroyOnLoad: false);
+                }
+
+                _allocator.Connect(default, true);
+                yield return WaitUntil(() => second.isServer && second.isClient && second.localPlayer != default,
+                    10f, "second host start");
+                AssertGameSceneNetworked(second);
+
+                Assert.IsTrue(GameSession.instance, "no GameSession in the second game scene");
+                Assert.IsFalse(GameSession.instance.isExiting, "the second game's session is already exiting");
+                yield return new WaitForSecondsRealtime(1f);
+                Assert.IsTrue(second.isServer && second.isClient, "the second game stopped on its own");
+                CollectionAssert.AreEquivalent(new[] { GameScene }, LoadedSceneNames(), "during the second game");
+                Assert.IsEmpty(errors, "errors while starting the second game");
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+            }
+
+            yield return LeaveAndSettle();
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), "after the second game");
+            Assert.IsFalse(SteamManagerStandIn.destroyed, "a component on the manager's GameObject was destroyed");
         }
 
         [UnityTest]
@@ -216,6 +328,14 @@ namespace PurrNet.Lobby.Tests
         {
             manager.StartHost();
             yield return WaitUntil(() => manager.isServer && manager.isClient && manager.localPlayer != default, 10f, "host start");
+            AssertGameSceneNetworked(manager);
+        }
+
+        /// <summary>The game scene's own network objects (a PredictionManager, say) only spawn in a scene the manager networks.</summary>
+        private static void AssertGameSceneNetworked(NetworkManager manager)
+        {
+            Assert.IsTrue(manager.TryGetSceneID(SceneManager.GetSceneByName(GameScene), out _),
+                "the game scene is not networked: its scene objects never spawn");
         }
 
         private static IEnumerator LeaveAndSettle()
@@ -246,14 +366,20 @@ namespace PurrNet.Lobby.Tests
             return server;
         }
 
-        private void Configure(NetworkManager manager, SceneCleanupMode cleanup, bool dontDestroyOnLoad)
+        private static NetworkRules CreateRules(NetworkRules template, SceneCleanupMode cleanup)
         {
-            _rules = Object.Instantiate(manager.networkRules);
+            var rules = Object.Instantiate(template);
             var sceneRulesField = typeof(NetworkRules).GetField("_defaultSceneRules", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(sceneRulesField, "NetworkRules._defaultSceneRules not found");
-            var sceneRules = (NetworkSceneRules)sceneRulesField.GetValue(_rules);
+            var sceneRules = (NetworkSceneRules)sceneRulesField.GetValue(rules);
             sceneRules.sceneCleanupModeOnDisconnect = cleanup;
-            sceneRulesField.SetValue(_rules, sceneRules);
+            sceneRulesField.SetValue(rules, sceneRules);
+            return rules;
+        }
+
+        private void Configure(NetworkManager manager, SceneCleanupMode cleanup, bool dontDestroyOnLoad)
+        {
+            _rules = CreateRules(manager.networkRules, cleanup);
 
             var rulesField = typeof(NetworkManager).GetField("_networkRules", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(rulesField, "NetworkManager._networkRules not found");
@@ -270,6 +396,15 @@ namespace PurrNet.Lobby.Tests
                     nativeSockets.boolValue = false;
                     transportSettings.ApplyModifiedPropertiesWithoutUndo();
                 }
+            }
+
+            // The game scene's session started on the scene's own rules; start it again on these, as if the
+            // manager had been set up before the game scene's session began.
+            var gameScene = SceneManager.GetSceneByName(GameScene);
+            if (gameScene.isLoaded && GameSession.TryGet(gameScene, out var session))
+            {
+                Object.DestroyImmediate(session.gameObject);
+                GameSession.EnsureInScene(gameScene);
             }
 
             if (dontDestroyOnLoad)

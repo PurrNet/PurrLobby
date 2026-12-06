@@ -148,6 +148,8 @@ namespace PurrNet.Lobby
         private bool _isPlayerSession;
         private Coroutine _reconnectRoutine;
         private bool _handingOff;
+        private NetworkRules _ownRules;
+        private NetworkRules _sessionRules;
 
         /// <summary>
         /// Marks a game launched by a player's menu. An elected host can be
@@ -191,6 +193,7 @@ namespace PurrNet.Lobby
                 _manager.onLocalPlayerReceivedID += OnLocalGamePlayerReceivedID;
                 _manager.Subscribe<LobbyPlayerChallenge>(OnLobbyPlayerChallenge, false);
                 _manager.Subscribe<LobbyPlayerClaim>(OnLobbyPlayerClaim, true);
+                SuppressSceneCleanup();
             }
 
             if (!_orchestrator)
@@ -221,6 +224,9 @@ namespace PurrNet.Lobby
                 _manager.Unsubscribe<LobbyPlayerChallenge>(OnLobbyPlayerChallenge, false);
                 _manager.Unsubscribe<LobbyPlayerClaim>(OnLobbyPlayerClaim, true);
             }
+
+            // Ended without going through ExitToMenu (its scene was replaced some other way).
+            ReturnRules(beforeCleanup: false);
 
             if (_lobbyPlayers != null)
             {
@@ -554,8 +560,19 @@ namespace PurrNet.Lobby
                 if (_manager.isClient)
                     _manager.StopClient();
 
-                if (!isDedicatedServer && !string.IsNullOrEmpty(_menuScene))
-                    SkipSceneCleanup();
+                // The disconnect cleanup runs on a later network tick. A dedicated server, or a session with no
+                // menu to load, gets the manager's own rules back first, so the cleanup runs as they say.
+                // Otherwise the session loads the menu, and the cleanup stays off until it is over.
+                if (isDedicatedServer || string.IsNullOrEmpty(_menuScene))
+                {
+                    ReturnRules(beforeCleanup: true);
+                }
+                else
+                {
+                    // In case the manager was already online when this session started.
+                    SuppressSceneCleanup();
+                    ReturnRules(beforeCleanup: false);
+                }
             }
 
             if (_orchestrator != null && _orchestrator.activeLobby != null)
@@ -580,40 +597,81 @@ namespace PurrNet.Lobby
         }
 
         /// <summary>
-        /// Keeps the stopped manager's scene cleanup on disconnect from loading scenes while this session loads
-        /// the menu. That cleanup reloads the manager's original scene: the game scene on top of the menu (a
-        /// manager that came with the game scene and is kept with DontDestroyOnLoad, for example by a
-        /// SteamManager on the same object), or a second copy of the menu (a manager from the menu).
-        /// The manager runs this exit with a copy of its rules that has cleanup off, and gets its own rules back
-        /// once its cleanup is over. The manager and its GameObject are left alive: destroying them also destroys
-        /// whatever shares the object, and a SteamManager there shuts Steam down under the menu's lobby provider.
+        /// Keeps the manager's scene cleanup on disconnect out of this session's scenes: the session owns them.
+        /// That cleanup reloads the manager's starting scene, which tears down the game scene (and this session
+        /// with it) while a client tries to reconnect, loads the game scene again on top of the menu after
+        /// leaving (with a manager kept by DontDestroyOnLoad, by a SteamManager on its object for example), or
+        /// loads a second menu (with a manager from the menu).
+        /// The manager runs the session on a copy of its rules that has cleanup off, and gets its own rules back
+        /// when the session ends (<see cref="ReturnRules"/>). The manager and its GameObject are left alive:
+        /// destroying them also destroys whatever shares the object, and a SteamManager there shuts Steam down
+        /// under the menu's lobby provider.
         /// </summary>
-        private void SkipSceneCleanup()
+        private void SuppressSceneCleanup()
         {
+            // The rules can only change while the manager is offline.
             if (!_manager || !_manager.isOffline)
                 return;
+
+            if (_sessionRules)
+            {
+                if (_manager.networkRules == _sessionRules)
+                    return;
+
+                // Something else gave the manager other rules since: those are its own now.
+                Destroy(_sessionRules);
+                _sessionRules = null;
+                _ownRules = null;
+            }
 
             var rules = _manager.networkRules;
             if (!rules || !rules.ShouldCleanupScenesOnDisconnect())
                 return;
 
-            var leavingRules = Instantiate(rules);
-            leavingRules.name = rules.name;
+            var sessionRules = Instantiate(rules);
+            sessionRules.name = rules.name;
 
-            if (!TryDisableSceneCleanup(leavingRules))
+            if (!TryDisableSceneCleanup(sessionRules))
             {
-                Destroy(leavingRules);
+                Destroy(sessionRules);
                 PurrLogger.LogWarning("`GameSession` could not turn off the network rules' scene cleanup; " +
-                                      "it may load scenes on top of the menu.", this);
+                                      "it may load scenes on top of the game or the menu.", this);
                 return;
             }
 
-            _manager.SetNetworkRules(leavingRules);
-            NetworkRulesRestorer.Watch(_manager, rules, leavingRules);
+            _manager.SetNetworkRules(sessionRules);
+            _ownRules = rules;
+            _sessionRules = sessionRules;
         }
 
         /// <summary>
-        /// Gives a manager its own rules back once the disconnect cleanup that ran on the leaving rules is over.
+        /// Gives the manager its own rules back. With <paramref name="beforeCleanup"/>, right away while it is
+        /// offline, so the disconnect cleanup (which runs on a later tick) uses them. Otherwise only once that
+        /// cleanup is over (see <see cref="NetworkRulesRestorer"/>).
+        /// </summary>
+        private void ReturnRules(bool beforeCleanup)
+        {
+            if (!_sessionRules)
+                return;
+
+            var rules = _ownRules;
+            var sessionRules = _sessionRules;
+            _ownRules = null;
+            _sessionRules = null;
+
+            if (_manager && _manager.networkRules == sessionRules && _manager.isOffline &&
+                (beforeCleanup || NetworkRulesRestorer.IsDone(_manager)))
+            {
+                _manager.SetNetworkRules(rules);
+                Destroy(sessionRules);
+                return;
+            }
+
+            NetworkRulesRestorer.Watch(_manager, rules, sessionRules);
+        }
+
+        /// <summary>
+        /// Gives a manager its own rules back once the disconnect cleanup that ran on the session rules is over.
         /// The cleanup runs on network ticks, so it can still be pending when the menu has already loaded;
         /// <see cref="NetworkManager.serverState"/> and <see cref="NetworkManager.clientState"/> read
         /// Disconnecting until it is done. Lives on its own hidden object, as the game scene goes away first.
@@ -622,42 +680,41 @@ namespace PurrNet.Lobby
         {
             private NetworkManager _manager;
             private NetworkRules _rules;
-            private NetworkRules _leavingRules;
+            private NetworkRules _sessionRules;
 
-            public static void Watch(NetworkManager manager, NetworkRules rules, NetworkRules leavingRules)
+            /// <summary>Offline, with its disconnect cleanup over.</summary>
+            public static bool IsDone(NetworkManager manager) =>
+                manager.isOffline &&
+                manager.serverState == ConnectionState.Disconnected &&
+                manager.clientState == ConnectionState.Disconnected;
+
+            public static void Watch(NetworkManager manager, NetworkRules rules, NetworkRules sessionRules)
             {
                 var go = new GameObject(nameof(NetworkRulesRestorer)) { hideFlags = HideFlags.HideAndDontSave };
                 DontDestroyOnLoad(go);
                 var restorer = go.AddComponent<NetworkRulesRestorer>();
                 restorer._manager = manager;
                 restorer._rules = rules;
-                restorer._leavingRules = leavingRules;
+                restorer._sessionRules = sessionRules;
             }
 
             private void Update()
             {
-                // The manager is gone, or something else set its rules: the leaving rules have no use left.
-                if (!_manager || _manager.networkRules != _leavingRules)
+                // The manager is gone, or something else set its rules: the session rules have no use left.
+                if (!_manager || _manager.networkRules != _sessionRules)
                 {
-                    Destroy(_leavingRules);
+                    Destroy(_sessionRules);
                     Destroy(gameObject);
                     return;
                 }
 
-                var server = _manager.serverState;
-                var client = _manager.clientState;
-
-                // The cleanup is still running on the leaving rules.
-                if (server == ConnectionState.Disconnecting || client == ConnectionState.Disconnecting)
+                // Still connected, or the cleanup is still running on the session rules. A game started from the
+                // menu meanwhile keeps them too (its session finds cleanup already off), until it is over as well.
+                if (!IsDone(_manager))
                     return;
 
-                if (server == ConnectionState.Disconnected && client == ConnectionState.Disconnected)
-                {
-                    _manager.SetNetworkRules(_rules);
-                    Destroy(_leavingRules);
-                }
-
-                // Otherwise a new session already started on the leaving rules; they stay with it.
+                _manager.SetNetworkRules(_rules);
+                Destroy(_sessionRules);
                 Destroy(gameObject);
             }
         }

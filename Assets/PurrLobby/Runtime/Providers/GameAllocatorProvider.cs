@@ -147,11 +147,27 @@ namespace PurrNet.Lobby
             var tcs = new TaskCompletionSource<bool>();
             asyncOp.completed += _ =>
             {
-                GameSession.EnsureInScene(SceneManager.GetActiveScene());
+                var loadedScene = SceneManager.GetActiveScene();
+                AdoptGameScene(loadedScene);
+                GameSession.EnsureInScene(loadedScene);
                 StartFlagsScope.Release();
                 tcs.SetResult(true);
             };
             return tcs.Task;
+        }
+
+        /// <summary>
+        /// Makes the game scene the starting scene of a manager that came from another scene: one kept with
+        /// DontDestroyOnLoad (by a SteamManager on its object, say) from an earlier game, or one from a
+        /// bootstrap or menu scene. The game scene's own manager steps aside for it, and a manager only networks
+        /// its own and its starting scene, so without this the game scene's network objects (a
+        /// PredictionManager, for one) would never spawn.
+        /// </summary>
+        private static void AdoptGameScene(Scene gameScene)
+        {
+            var manager = NetworkManager.main;
+            if (manager && manager.isOffline && manager.originalScene != gameScene)
+                manager.ResetOriginalScene(gameScene);
         }
 
         /// <summary>
