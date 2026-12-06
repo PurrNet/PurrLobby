@@ -1,3 +1,10 @@
+# [1.2.0-beta.14](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.13...v1.2.0-beta.14) (2026-12-06)
+
+
+### Bug Fixes
+
+* keep the network manager alive when leaving to the menu ([b693e40](https://github.com/PurrNet/PurrLobby/commit/b693e4068f594e2ab857e34c6432c4624fd306f4))
+
 # [1.2.0-beta.13](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.12...v1.2.0-beta.13) (2026-12-05)
 
 
