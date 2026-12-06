@@ -24,6 +24,11 @@
             "name": "dev.purrnet.voice",
             "expression": "",
             "define": "PURR_VOICE"
+        },
+        {
+            "name": "dev.purrnet.purrnet",
+            "expression": "1.26.2-beta.2",
+            "define": "PURRNET_SCENE_CLEANUP_SETTER"
         }
     ],
     "noEngineReferences": false

@@ -15,8 +15,9 @@ using Object = UnityEngine.Object;
 namespace PurrNet.Lobby.Tests
 {
     /// <summary>
-    /// A host that leaves the game through <see cref="GameSession.LeaveToMenu"/> must end up with only the
-    /// menu scene loaded, whatever the NetworkRules scene cleanup does at the same time.
+    /// A player that leaves the game through <see cref="GameSession.LeaveToMenu"/> must end up with only the
+    /// menu scene loaded, whatever the NetworkRules scene cleanup does at the same time, and without the
+    /// manager's GameObject (and whatever shares it) being torn down.
     /// </summary>
     public class GameSessionLeaveToMenuTests
     {
@@ -35,10 +36,24 @@ namespace PurrNet.Lobby.Tests
             protected override bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost) => true;
         }
 
+        /// <summary>
+        /// Stands in for Steamworks.NET's SteamManager, which users put on the NetworkManager's object: it keeps
+        /// that object with DontDestroyOnLoad and shuts Steam down when destroyed.
+        /// </summary>
+        private sealed class SteamManagerStandIn : MonoBehaviour
+        {
+            public static bool destroyed;
+
+            private void Awake() => DontDestroyOnLoad(gameObject);
+
+            private void OnDestroy() => destroyed = true;
+        }
+
         private GameOrchestrator _orchestrator;
         private SceneOnlyAllocator _allocator;
         private NetworkRules _rules;
         private GameOrchestrator _previousOrchestrator;
+        private readonly List<NetworkManager> _extraManagers = new();
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -52,6 +67,7 @@ namespace PurrNet.Lobby.Tests
             _orchestrator.menuScene = MenuScene;
             GameOrchestrator.active = _orchestrator;
             _allocator = ScriptableObject.CreateInstance<SceneOnlyAllocator>();
+            SteamManagerStandIn.destroyed = false;
         }
 
         [UnityTearDown]
@@ -60,14 +76,21 @@ namespace PurrNet.Lobby.Tests
             if (!Application.isPlaying)
                 yield break;
 
-            var manager = NetworkManager.main;
-            if (manager)
+            // Two managers in one process share prefab pools; their teardown noise is not what these tests check.
+            LogAssert.ignoreFailingMessages = true;
+            var managers = new List<NetworkManager>(_extraManagers) { NetworkManager.main };
+            foreach (var manager in managers)
             {
+                if (!manager) continue;
                 if (manager.isServer) manager.StopServer();
                 if (manager.isClient) manager.StopClient();
-                yield return null;
-                Object.Destroy(manager.gameObject);
             }
+
+            yield return null;
+
+            foreach (var manager in managers)
+                if (manager) Object.Destroy(manager.gameObject);
+            _extraManagers.Clear();
 
             yield return null;
 
@@ -84,26 +107,143 @@ namespace PurrNet.Lobby.Tests
             [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup,
             [Values(false, true)] bool dontDestroyOnLoad)
         {
+            var manager = default(NetworkManager);
+            yield return LoadGame(m => manager = m);
+            Configure(manager, cleanup, dontDestroyOnLoad);
+
+            yield return StartHost(manager);
+            yield return LeaveAndSettle();
+
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(),
+                $"cleanup={cleanup}, dontDestroyOnLoad={dontDestroyOnLoad}");
+            // A DontDestroyOnLoad manager outlives the game scene and must be back on its own rules.
+            if (manager)
+                Assert.AreSame(_rules, manager.networkRules, "the manager did not get its own rules back");
+        }
+
+        [UnityTest]
+        public IEnumerator ClientLeaveToMenu_LeavesOnlyMenuLoaded(
+            [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup,
+            [Values(false, true)] bool dontDestroyOnLoad)
+        {
+            var client = default(NetworkManager);
+            yield return LoadGame(m => client = m);
+            Configure(client, cleanup, dontDestroyOnLoad: false);
+
+            // A second, server-only manager in the same process stands in for the remote host.
+            var server = SpawnServerManager(client);
+            server.StartServer();
+            yield return WaitUntil(() => server.isServer, 10f, "server start");
+
+            if (dontDestroyOnLoad)
+                Object.DontDestroyOnLoad(client.gameObject);
+
+            client.StartClient();
+            yield return WaitUntil(() => client.clientState == ConnectionState.Connected && client.localPlayer != default,
+                10f, "client connect");
+
+            yield return LeaveAndSettle();
+
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(),
+                $"cleanup={cleanup}, dontDestroyOnLoad={dontDestroyOnLoad}");
+        }
+
+        [UnityTest]
+        public IEnumerator HostLeaveToMenu_KeepsObjectsSharingTheManager(
+            [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup)
+        {
+            var manager = default(NetworkManager);
+            yield return LoadGame(m => manager = m);
+            Configure(manager, cleanup, dontDestroyOnLoad: false);
+            manager.gameObject.AddComponent<SteamManagerStandIn>();
+
+            yield return StartHost(manager);
+            yield return LeaveAndSettle();
+
+            Assert.IsFalse(SteamManagerStandIn.destroyed, "leaving destroyed a component on the manager's GameObject");
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), $"cleanup={cleanup}");
+        }
+
+        [UnityTest]
+        public IEnumerator HostLeaveToMenu_ManagerFromMenu_LeavesOneMenuLoaded(
+            [Values(SceneCleanupMode.Off, SceneCleanupMode.OnlineOnly, SceneCleanupMode.All)] SceneCleanupMode cleanup)
+        {
+            // Boot the menu and give it a persistent NetworkManager, taken from the game scene's layout.
+            // The menu's lobby UI gets torn down mid-initialization by the game load below; that noise is expected.
+            LogAssert.ignoreFailingMessages = true;
+            SceneManager.LoadScene(MenuScene);
+            yield return WaitUntil(() => IsLoaded(MenuScene), 10f, "menu load");
+            var menu = SceneManager.GetSceneByName(MenuScene);
+            SceneManager.SetActiveScene(menu);
+
+            NetworkManager.DisableFlags();
+            var additive = SceneManager.LoadSceneAsync(GameScene, LoadSceneMode.Additive);
+            yield return WaitUntil(() => additive.isDone, 10f, "additive game load");
+            var manager = NetworkManager.main;
+            Assert.IsTrue(manager, "GameScene has no NetworkManager");
+            Object.DontDestroyOnLoad(manager.gameObject);
+            manager.ResetOriginalScene(menu);
+            var unload = SceneManager.UnloadSceneAsync(GameScene);
+            yield return WaitUntil(() => unload.isDone, 10f, "game unload");
+            NetworkManager.EnableFlags();
+            Configure(manager, cleanup, dontDestroyOnLoad: false);
+
+            // The lobby flow from there: the game scene's own manager steps aside for the persistent one.
+            var load = _allocator.Load();
+            yield return WaitUntil(() => load.IsCompleted, 10f, "game scene load");
+            Assert.IsFalse(load.IsFaulted, load.Exception?.ToString());
+            Assert.AreSame(manager, NetworkManager.main);
+
+            yield return StartHost(manager);
+            yield return LeaveAndSettle();
+
+            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(), $"cleanup={cleanup}");
+            Assert.AreSame(_rules, manager.networkRules, "the manager did not get its own rules back");
+        }
+
+        private IEnumerator LoadGame(System.Action<NetworkManager> onLoaded)
+        {
             var load = _allocator.Load();
             yield return WaitUntil(() => load.IsCompleted, 10f, "game scene load");
             Assert.IsFalse(load.IsFaulted, load.Exception?.ToString());
 
             var manager = NetworkManager.main;
             Assert.IsTrue(manager, "GameScene has no NetworkManager");
-            Configure(manager, cleanup, dontDestroyOnLoad);
+            onLoaded(manager);
+        }
 
+        private static IEnumerator StartHost(NetworkManager manager)
+        {
             manager.StartHost();
             yield return WaitUntil(() => manager.isServer && manager.isClient && manager.localPlayer != default, 10f, "host start");
+        }
 
+        private static IEnumerator LeaveAndSettle()
+        {
             Assert.IsTrue(GameSession.instance, "no GameSession in the game scene");
+            LogAssert.ignoreFailingMessages = true;
             GameSession.instance.LeaveToMenu();
 
             // Let the menu load and any network scene cleanup run to completion.
             yield return WaitUntil(() => IsLoaded(MenuScene), 10f, "menu scene load");
             yield return new WaitForSecondsRealtime(2f);
+        }
 
-            CollectionAssert.AreEquivalent(new[] { MenuScene }, LoadedSceneNames(),
-                $"cleanup={cleanup}, dontDestroyOnLoad={dontDestroyOnLoad}");
+        private NetworkManager SpawnServerManager(NetworkManager template)
+        {
+            // NetworkManager keeps one main instance and destroys newcomers; clear it while the copy wakes up.
+            var mainProperty = typeof(NetworkManager).GetProperty(nameof(NetworkManager.main), BindingFlags.Static | BindingFlags.Public);
+            Assert.IsNotNull(mainProperty, "NetworkManager.main not found");
+            mainProperty.SetValue(null, null);
+
+            var copy = Object.Instantiate(template.gameObject);
+            copy.name = "Test Server";
+            NetworkManager.SetMainInstance(template);
+            Object.DontDestroyOnLoad(copy);
+
+            var server = copy.GetComponent<NetworkManager>();
+            _extraManagers.Add(server);
+            return server;
         }
 
         private void Configure(NetworkManager manager, SceneCleanupMode cleanup, bool dontDestroyOnLoad)
@@ -145,8 +285,13 @@ namespace PurrNet.Lobby.Tests
 
         private static bool IsLoaded(string sceneName)
         {
-            var scene = SceneManager.GetSceneByName(sceneName);
-            return scene.IsValid() && scene.isLoaded;
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (scene.isLoaded && scene.name == sceneName)
+                    return true;
+            }
+            return false;
         }
 
         private static List<string> LoadedSceneNames()
