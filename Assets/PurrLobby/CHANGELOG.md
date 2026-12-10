@@ -1,3 +1,10 @@
+# [1.2.0-beta.16](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.15...v1.2.0-beta.16) (2026-12-10)
+
+
+### Bug Fixes
+
+* compile against PurrServices with static members ([#11](https://github.com/PurrNet/PurrLobby/issues/11)) ([639a380](https://github.com/PurrNet/PurrLobby/commit/639a3806c4bcbeb56b2d92d0d797c49e89a807b9))
+
 # [1.2.0-beta.15](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.14...v1.2.0-beta.15) (2026-12-06)
 
 
