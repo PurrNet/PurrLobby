@@ -37,7 +37,7 @@ namespace PurrNet.Lobby.PurrNet
         public override async Task Login(ViewStack stack)
         {
             var services = PurrServices.instance;
-            if (!PurrServicesConfiguration.IsConfigured(services))
+            if (!PurrServicesConfiguration.IsConfigured())
             {
                 Toaster.PushError("Online Services Unavailable", PurrServicesConfiguration.UserError);
                 throw new InvalidOperationException(PurrServicesConfiguration.DeveloperError);
