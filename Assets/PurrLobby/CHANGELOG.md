@@ -1,3 +1,10 @@
+## [1.2.1-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.2.0...v1.2.1-beta.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* let a second build on the same PC use its own guest account with -purrlobby-account ([6796b7e](https://github.com/PurrNet/PurrLobby/commit/6796b7e7d7c4115bc051d37357dccea9ac3494a7))
+
 # [1.2.0](https://github.com/PurrNet/PurrLobby/compare/v1.1.0...v1.2.0) (2026-12-14)
 
 
