@@ -13,6 +13,8 @@ namespace PurrNet.Lobby.PurrNet
     {
         const string KEY_PREFIX = nameof(PurrPasswordLogin) + "_";
 
+        private static readonly SavedLogins Saved = new(nameof(PurrPasswordLogin));
+
         [SerializeField] private RectTransform _content;
         [SerializeField] private TMPro.TMP_InputField _username;
         [SerializeField] private TMPro.TMP_InputField _password;
@@ -30,9 +32,9 @@ namespace PurrNet.Lobby.PurrNet
         public void Setup(Action onDone)
         {
             _onDone = onDone;
-            _rememberMe.value = PlayerPrefs.HasKey(KEY_PREFIX + nameof(_rememberMe));
+            _rememberMe.value = Saved.Has(KEY_PREFIX + nameof(_rememberMe), PurrNetSessionProvider.account);
             if (_rememberMe.value)
-                _username.text = PlayerPrefs.GetString(KEY_PREFIX + nameof(_username), "");
+                _username.text = Saved.Get(KEY_PREFIX + nameof(_username), PurrNetSessionProvider.account);
         }
 
         public void Register()
@@ -68,13 +70,13 @@ namespace PurrNet.Lobby.PurrNet
         {
             if (_rememberMe.value)
             {
-                PlayerPrefs.SetString(KEY_PREFIX + nameof(_username), _username.text);
-                PlayerPrefs.SetInt(KEY_PREFIX + nameof(_rememberMe), 1);
+                Saved.Set(KEY_PREFIX + nameof(_username), _username.text, PurrNetSessionProvider.account);
+                Saved.SetFlag(KEY_PREFIX + nameof(_rememberMe), PurrNetSessionProvider.account);
             }
             else
             {
-                PlayerPrefs.DeleteKey(KEY_PREFIX + nameof(_username));
-                PlayerPrefs.DeleteKey(KEY_PREFIX + nameof(_rememberMe));
+                Saved.Delete(KEY_PREFIX + nameof(_username), PurrNetSessionProvider.account);
+                Saved.Delete(KEY_PREFIX + nameof(_rememberMe), PurrNetSessionProvider.account);
             }
         }
 

@@ -22,6 +22,8 @@ namespace PurrNet.Lobby.Nakama
         public NakamaConfig config => _config;
 
 #if NAKAMA
+        private static readonly SavedLogins Saved = new(nameof(NakamaSessionProvider));
+
         private string scopedPlayerPrefKey
         {
             get
@@ -164,10 +166,10 @@ namespace PurrNet.Lobby.Nakama
         private bool TryRestorePersistedSession(NakamaConnection conn)
         {
             var key = scopedPlayerPrefKey;
-            if (string.IsNullOrEmpty(key) || !PlayerPrefs.HasKey(key))
+            if (string.IsNullOrEmpty(key) || !Saved.Has(key, DeviceLogin.separateAccount))
                 return false;
 
-            var combined = PlayerPrefs.GetString(key);
+            var combined = Saved.Get(key, DeviceLogin.separateAccount);
             var parts = combined.Split('|');
             if (parts.Length < 1 || string.IsNullOrEmpty(parts[0]))
                 return false;
@@ -180,16 +182,16 @@ namespace PurrNet.Lobby.Nakama
             var key = scopedPlayerPrefKey;
             if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(conn.authToken))
                 return;
-            PlayerPrefs.SetString(key, $"{conn.authToken}|{conn.refreshToken}");
+            Saved.Set(key, $"{conn.authToken}|{conn.refreshToken}", DeviceLogin.separateAccount);
             PlayerPrefs.Save();
         }
 
         private void ClearPersistedSession()
         {
             var key = scopedPlayerPrefKey;
-            if (string.IsNullOrEmpty(key) || !PlayerPrefs.HasKey(key))
+            if (string.IsNullOrEmpty(key) || !Saved.Has(key, DeviceLogin.separateAccount))
                 return;
-            PlayerPrefs.DeleteKey(key);
+            Saved.Delete(key, DeviceLogin.separateAccount);
             PlayerPrefs.Save();
         }
 #else

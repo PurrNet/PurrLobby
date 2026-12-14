@@ -61,10 +61,25 @@ namespace PurrNet.Lobby.PurrNet
             return await PollAndWrap(result);
         }
 
+        private const string AlreadyInLobbyError = "Already in lobby";
+
         private async Task<LobbyResponse> PollAndWrap(JoinResult result)
         {
             if (!result.success)
-                return LobbyResponse.Failure(result.error);
+            {
+                if (result.error != AlreadyInLobbyError)
+                    return LobbyResponse.Failure(result.error);
+
+#if UNITY_STANDALONE && !UNITY_EDITOR
+                if (PurrNetSessionProvider.AccountArgumentWouldHelp())
+                {
+                    Debug.LogWarning("The server refused the join because this guest account is already in the lobby. " +
+                                     "Copies of a build on one PC share one guest account, whatever name is typed. " +
+                                     $"To test with two copies, start each extra one with its own name: {DeviceLogin.AccountArgument} second");
+                }
+#endif
+                return LobbyResponse.Failure("This account is already in that lobby.");
+            }
 
             var services = PurrServices.instance;
             services.activePlayerToken = result.playerToken;

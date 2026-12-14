@@ -129,6 +129,14 @@ To customize the UI, edit the prefabs under `Assets/PurrLobby/Prefabs/Views`
 and the smaller elements under `Assets/PurrLobby/Prefabs/Elements`, after
 reading [Updating](#updating).
 
+**Testing with two copies on one PC.** Copies of a desktop build on one PC share
+one guest account, so the second one can't join the first one's lobby. Start each
+extra copy with its own name, `Game.exe -purrlobby-account second`, and it gets its
+own guest account and saved sign-in. With the PurrNet Services provider this needs
+a PurrServices that has `PurrServicesSettings.SeparateSavedSession` (newer than
+1.4.0); older versions ignore the argument with a warning and keep sharing the
+sign-in.
+
 Full documentation, including scene setup, provider settings, UI customization
 and writing your own backend, is at
 [purrnet.dev/docs](https://purrnet.dev/docs).
