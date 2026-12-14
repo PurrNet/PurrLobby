@@ -83,7 +83,7 @@ namespace PurrNet.Lobby.PurrNet
             if (_busy || !ValidateInputs())
                 return;
 
-            if (!PurrServicesConfiguration.IsConfigured(PurrServices.instance))
+            if (!PurrServicesConfiguration.IsConfigured())
             {
                 PurrServicesConfiguration.LogDeveloperError(this);
                 Toaster.Push("Online Services Unavailable", PurrServicesConfiguration.UserError, true);

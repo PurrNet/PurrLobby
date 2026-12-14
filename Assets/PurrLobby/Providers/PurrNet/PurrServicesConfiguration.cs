@@ -14,8 +14,10 @@ namespace PurrNet.Lobby.PurrNet
             "Open Tools > PurrNet > PurrServices, then create or select a project and assign it to " +
             "Player Builds or the Unity Editor override. Authentication was not started.";
 
-        public static bool IsConfigured(PurrServices services) =>
-            services.isConfigured && !string.IsNullOrWhiteSpace(PurrServicesSettings.projectId);
+        // Read through PurrServices.instance, not a PurrServices parameter: newer PurrServices makes its members static,
+        // and this form compiles against both.
+        public static bool IsConfigured() =>
+            PurrServices.instance.isConfigured &&!string.IsNullOrWhiteSpace(PurrServicesSettings.projectId);
 
         public static void LogDeveloperError(Object context)
         {
