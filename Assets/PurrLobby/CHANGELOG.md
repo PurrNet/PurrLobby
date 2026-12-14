@@ -1,3 +1,30 @@
+# [1.2.0](https://github.com/PurrNet/PurrLobby/compare/v1.1.0...v1.2.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* compile against PurrServices with static members ([#11](https://github.com/PurrNet/PurrLobby/issues/11)) ([639a380](https://github.com/PurrNet/PurrLobby/commit/639a3806c4bcbeb56b2d92d0d797c49e89a807b9))
+* copying the lobby code in WebGL builds ([5215efb](https://github.com/PurrNet/PurrLobby/commit/5215efbd79dcd1b1cbdb9c2b2339ededf5b9605b))
+* fail Steam lobby join with a clear error when both instances share ([51103d2](https://github.com/PurrNet/PurrLobby/commit/51103d2f09f01e6e7bb9b7f9ad738c403140cb1a))
+* keep the network manager alive when leaving to the menu ([b693e40](https://github.com/PurrNet/PurrLobby/commit/b693e4068f594e2ab857e34c6432c4624fd306f4))
+* network the game scene and keep it while reconnecting ([5eab15e](https://github.com/PurrNet/PurrLobby/commit/5eab15eb4fc24845e8000903678da0d865ae04f1))
+* service matchmaking polling in WebGL builds ([414c6a2](https://github.com/PurrNet/PurrLobby/commit/414c6a288c4f1b5432c3e679b2d8808c0b3f222f))
+* Strip edgegap ([4f31bb7](https://github.com/PurrNet/PurrLobby/commit/4f31bb79d04f1c45ea645aa9ac654052f93669ff))
+* undo steam unauth mistake ([6bea082](https://github.com/PurrNet/PurrLobby/commit/6bea082d77be19c9d4b99beee81e7b19f634a742))
+* unload the game scene when leaving to the menu ([a72b174](https://github.com/PurrNet/PurrLobby/commit/a72b1741533275a49b94a566ebb90d3b36ce082a))
+* unlock the cursor when returning to the main menu ([1cc3250](https://github.com/PurrNet/PurrLobby/commit/1cc3250072566ef1bc0dad833a0b488d74ce5311))
+
+
+### Features
+
+* bind game connections to their lobby players in GameSession ([27c4797](https://github.com/PurrNet/PurrLobby/commit/27c4797612b443bcda75c05f64ca5bbd37daa6fa))
+* casual and competitive service matchmaking with automatic relay regions ([56abb5a](https://github.com/PurrNet/PurrLobby/commit/56abb5a09a25ab9fdd0d3f5ca0c36b22ba28b149))
+* integrate competitive service matchmaking ([b93842f](https://github.com/PurrNet/PurrLobby/commit/b93842fac60c158674922e118619b4c86dd472d2))
+* optional host migration hook in GameSession ([6320252](https://github.com/PurrNet/PurrLobby/commit/63202524b5c0534d20a84c826b788678dfaf94c7))
+* purrnet steam auth ([384a648](https://github.com/PurrNet/PurrLobby/commit/384a648c936b5135deeab8b67fa7b3c7109a414e))
+* service matchmaking follows redirected queue IDs ([ad620ff](https://github.com/PurrNet/PurrLobby/commit/ad620ff0c76877783f089e2969792b91929f46e4))
+* service matchmaking with any number of teams ([bea3fb3](https://github.com/PurrNet/PurrLobby/commit/bea3fb3aafcb5a78913b57524cfe8473e6b31f98))
+
 # [1.2.0-beta.16](https://github.com/PurrNet/PurrLobby/compare/v1.2.0-beta.15...v1.2.0-beta.16) (2026-12-10)
 
 
