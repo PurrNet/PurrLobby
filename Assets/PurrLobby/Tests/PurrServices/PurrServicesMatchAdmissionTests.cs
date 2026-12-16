@@ -210,6 +210,18 @@ namespace PurrNet.Lobby.Tests
         }
 
         [Test]
+        public void TheGamesOwnAuthenticatorComesBackForAGameWithoutAServer()
+        {
+            var own = _object.AddComponent<LobbyAuthenticator>();
+            _manager.authenticator = own;
+            _admission.SetupClient(_manager, MatchId, PlayerId, Token);
+            _admission.SetupClient(_manager, MatchId, PlayerId, Token);
+            Assert.AreSame(_admission, _manager.authenticator);
+            PurrServicesMatchAuthenticator.Remove(_manager);
+            Assert.AreSame(own, _manager.authenticator);
+        }
+
+        [Test]
         public async Task ConnectionCannotAuthenticateAsTwoPlayers()
         {
             int calls = 0;

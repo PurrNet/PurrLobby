@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ namespace PurrNet.Lobby
     /// Makes a game build the dedicated server of a lobby's game or of a match. Nothing to place in a scene: start the
     /// same build with the variables below and <see cref="LobbyManager"/> runs it as the server instead of showing the
     /// menu. It loads the allocator's game scene, listens, says where players can join, and says so and quits once
-    /// everyone has left. A match's server lets in only that match's players; a competitive one reports who won with
+    /// everyone has left. It lets in only the players of its lobby or match; a competitive match's reports who won with
     /// <see cref="ReportResultAsync"/>.
     ///
     /// PURR_SERVER_KEY, PURR_REPORT_URL: the start call's <c>serverKey</c> and <c>reportUrl</c>.
@@ -66,8 +67,13 @@ namespace PurrNet.Lobby
                 }
             }
 
-            /// <summary>Where this server asks something of its match ("verify", "result").</summary>
-            public string MatchUrl(string action) => $"{reportUrl[..reportUrl.IndexOf('?')]}/{action}";
+            private string path => reportUrl.Split('?')[0];
+
+            /// <summary>The game this server runs: the last part of its report address.</summary>
+            public string gameId => path[(path.LastIndexOf('/') + 1)..];
+
+            /// <summary>Where this server asks something of its game ("verify", "result").</summary>
+            public string ActionUrl(string action) => $"{path}/{action}";
 
             public string address;
             public int port;
@@ -115,6 +121,29 @@ namespace PurrNet.Lobby
         private struct RunningAnswer
         {
             public int secondsLeft;
+            public bool playersMayLeaveLobby;
+        }
+
+        /// <summary>
+        /// Where players may leave the lobby while they play, PurrNet can no longer vouch for one who reconnects: the
+        /// server then goes by having let them in before. Anywhere else it remembers nobody and asks each time.
+        /// </summary>
+        internal sealed class KnownPlayers
+        {
+            private readonly Dictionary<string, string> _passes = new();
+            private readonly bool _mayLeaveLobby;
+
+            public KnownPlayers(string runningAnswer) =>
+                _mayLeaveLobby = JsonUtility.FromJson<RunningAnswer>(runningAnswer).playersMayLeaveLobby;
+
+            public void Add(string playerId, string connectionToken)
+            {
+                if (_mayLeaveLobby)
+                    _passes[playerId] = connectionToken;
+            }
+
+            public bool Knows(string playerId, string connectionToken) =>
+                _passes.TryGetValue(playerId, out var pass) && pass == connectionToken;
         }
 
         /// <summary>Tells when a server has been empty long enough to end, or its time is long up.</summary>
@@ -161,12 +190,16 @@ namespace PurrNet.Lobby
 
         private Settings _settings;
         private EmptyClock _empty;
+        private KnownPlayers _known;
         private NetworkManager _manager;
         private bool _isOpen;
         private Task<bool> _result;
 
         /// <summary>The server this process runs, or null in an ordinary game.</summary>
         public static DedicatedGameServer current { get; private set; }
+
+        /// <summary>The game this server runs, a lobby's or a match's.</summary>
+        public string gameId => _settings?.gameId;
 
         /// <summary>The match this server runs; null when it runs a lobby's game.</summary>
         public string matchId => _settings?.matchId;
@@ -182,22 +215,28 @@ namespace PurrNet.Lobby
                 throw new InvalidOperationException("This server runs a lobby's game, which has no result to report.");
             return _result ??= Report();
 
-            async Task<bool> Report() => await Send(_settings.MatchUrl("result"), ResultReport(matchId, winningTeam), ReportWait) != null;
+            async Task<bool> Report() => await Send(_settings.ActionUrl("result"), ResultReport(matchId, winningTeam), ReportWait) != null;
         }
 
         // One match has one result, so the match's id names it: sent again, it is the same one.
         internal static string ResultReport(string matchId, int? winningTeam) =>
             $"{{\"resultId\":\"{matchId}\",\"winningTeam\":{(winningTeam.HasValue ? winningTeam.Value.ToString() : "null")}}}";
 
-        /// <summary>The team of a player who belongs to this server's match, or null when they do not.</summary>
+        /// <summary>The team of a player who belongs to this server's game (0 for a lobby's), or null when they do not.</summary>
         public async Task<int?> CheckPlayerAsync(string playerId, string connectionToken, CancellationToken cancellation = default)
         {
-            var answer = await Send(_settings.MatchUrl("verify"),
+            if (_known != null && _known.Knows(playerId, connectionToken))
+                return 0;
+
+            var answer = await Send(_settings.ActionUrl("verify"),
                 JsonUtility.ToJson(new PlayerCheck { playerId = playerId, connectionToken = connectionToken }), PlayerCheckWait, cancellation);
             if (string.IsNullOrEmpty(answer))
                 return null;
             var check = JsonUtility.FromJson<PlayerCheckAnswer>(answer);
-            return check.valid ? check.team : null;
+            if (!check.valid)
+                return null;
+            _known?.Add(playerId, connectionToken);
+            return check.team;
         }
 
         private void OnDestroy()
@@ -234,8 +273,8 @@ namespace PurrNet.Lobby
 
                 allocator.ConfigureServerTransport(_manager,
                     new ConnectionInfo { serverAddress = _settings.address, serverPort = _settings.listenPort, isDedicatedServer = true });
-                if (matchId != null && !_manager.authenticator)
-                    throw new InvalidOperationException($"`{allocator.GetType().Name}` does not check who joins, and a match's server may only let in its own players. Use the Matchmaking Game Allocator.");
+                if (!_manager.authenticator)
+                    throw new InvalidOperationException($"`{allocator.GetType().Name}` does not check who joins, so anyone who knows this server's address could. Use the PurrTransport Game Allocator or the Matchmaking Game Allocator, with PurrServices 1.4 or newer.");
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = _manager.tickRate;
                 _manager.StartServer();
@@ -254,6 +293,7 @@ namespace PurrNet.Lobby
                 Debug.Log($"[GameServer] Listening on port {_settings.listenPort}; players join at {_settings.address}:{_settings.port}.");
                 _empty = new EmptyClock(FirstPlayerWait, EmptyWait);
                 _empty.EndAfter(answer, Time.realtimeSinceStartup);
+                _known = new KnownPlayers(answer);
                 _isOpen = true;
             }
             catch (Exception e)
