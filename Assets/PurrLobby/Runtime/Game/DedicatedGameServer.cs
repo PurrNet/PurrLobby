@@ -111,12 +111,19 @@ namespace PurrNet.Lobby
             }
         }
 
-        /// <summary>Tells when a server has been empty long enough to end.</summary>
+        [Serializable]
+        private struct RunningAnswer
+        {
+            public int secondsLeft;
+        }
+
+        /// <summary>Tells when a server has been empty long enough to end, or its time is long up.</summary>
         internal sealed class EmptyClock
         {
             private readonly float _emptyWait;
             private float _wait;
             private float? _emptySince;
+            private float _endsAt = float.PositiveInfinity;
 
             public EmptyClock(float firstPlayerWait, float emptyWait)
             {
@@ -124,8 +131,22 @@ namespace PurrNet.Lobby
                 _emptyWait = emptyWait;
             }
 
+            /// <summary>
+            /// PurrNet has a server stopped when its time is up. One still here a minute later could not be, and ends by
+            /// itself, however many are in it: nobody else will end what it costs.
+            /// </summary>
+            public void EndAfter(string runningAnswer, float now)
+            {
+                int left = JsonUtility.FromJson<RunningAnswer>(runningAnswer).secondsLeft;
+                if (left > 0)
+                    _endsAt = now + left + 60;
+            }
+
             public bool IsOver(int players, float now)
             {
+                if (now >= _endsAt)
+                    return true;
+
                 if (players > 0)
                 {
                     _wait = _emptyWait;
@@ -223,7 +244,8 @@ namespace PurrNet.Lobby
                 if (!_manager || _manager.serverState != ConnectionState.Connected)
                     throw new InvalidOperationException($"The server could not listen on port {_settings.listenPort}. Is something else using it?");
 
-                if (await Send(_settings.reportUrl, _settings.RunningReport(), ReportWait) == null)
+                var answer = await Send(_settings.reportUrl, _settings.RunningReport(), ReportWait);
+                if (answer == null)
                 {
                     Quit(1);
                     return;
@@ -231,6 +253,7 @@ namespace PurrNet.Lobby
 
                 Debug.Log($"[GameServer] Listening on port {_settings.listenPort}; players join at {_settings.address}:{_settings.port}.");
                 _empty = new EmptyClock(FirstPlayerWait, EmptyWait);
+                _empty.EndAfter(answer, Time.realtimeSinceStartup);
                 _isOpen = true;
             }
             catch (Exception e)
@@ -251,7 +274,7 @@ namespace PurrNet.Lobby
                 return;
 
             _isOpen = false;
-            Debug.Log(isOver ? "[GameServer] The game is over." : "[GameServer] Nobody is here any more.");
+            Debug.Log(isOver ? "[GameServer] The game is over." : "[GameServer] Nobody is here any more, or its time is up.");
             _ = End(0);
         }
 

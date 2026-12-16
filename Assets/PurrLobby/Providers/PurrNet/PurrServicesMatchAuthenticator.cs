@@ -30,7 +30,6 @@ namespace PurrNet.Lobby.PurrNet
             string matchId, string playerId, string connectionToken, CancellationToken cancellationToken);
 
         readonly Dictionary<Connection, CancellationTokenSource> _pending = new();
-        readonly Dictionary<string, CancellationTokenSource> _reservedPlayers = new();
         readonly Dictionary<string, Connection> _players = new();
         readonly Dictionary<Connection, string> _connections = new();
         readonly Dictionary<string, int> _teams = new();
@@ -117,20 +116,22 @@ namespace PurrNet.Lobby.PurrNet
             if (!conn.isValid || _verify == null || _lifetime == null || _lifetime.IsCancellationRequested
                 || payload.matchId != _matchId || !ValidPlayerCredential(payload.playerId, payload.connectionToken)
                 || _pending.ContainsKey(conn) || _connections.ContainsKey(conn)
-                || _players.ContainsKey(payload.playerId) || _reservedPlayers.ContainsKey(payload.playerId))
+                || _players.ContainsKey(payload.playerId))
                 return new AuthenticationResponse { success = false };
 
             int generation = _generation;
             var verification = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             verification.CancelAfter(TimeSpan.FromSeconds(Math.Max(0.1, timeout - 0.25)));
+            // By connection only: anyone can name a player, so a check under way never keeps the player out. The first
+            // valid one is in.
             _pending.Add(conn, verification);
-            _reservedPlayers.Add(payload.playerId, verification);
             try
             {
                 var response = await _verify(_matchId, payload.playerId, payload.connectionToken, verification.Token);
                 if (verification.IsCancellationRequested || generation != _generation
                     || !_pending.TryGetValue(conn, out var current) || current != verification
                     || !response.success || response.data == null || !response.data.valid
+                    || _players.ContainsKey(payload.playerId)
                     || response.data.playerId != payload.playerId || response.data.team is not (>= 0 and < MaxTeams))
                     return new AuthenticationResponse { success = false };
 
@@ -148,8 +149,6 @@ namespace PurrNet.Lobby.PurrNet
             {
                 if (_pending.TryGetValue(conn, out var current) && current == verification)
                     _pending.Remove(conn);
-                if (_reservedPlayers.TryGetValue(payload.playerId, out var reserved) && reserved == verification)
-                    _reservedPlayers.Remove(payload.playerId);
                 verification.Dispose();
             }
         }
@@ -191,7 +190,6 @@ namespace PurrNet.Lobby.PurrNet
             _lifetime?.Dispose();
             _lifetime = null;
             _pending.Clear();
-            _reservedPlayers.Clear();
             _players.Clear();
             _connections.Clear();
             _teams.Clear();
