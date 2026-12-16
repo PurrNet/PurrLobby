@@ -209,38 +209,42 @@ namespace PurrNet.Lobby.PurrNet
         {
             bool ordinaryLobby = string.IsNullOrEmpty(connection.connectionToken);
             ConfigureMatchTransport(manager, connection, ordinaryLobby ? PurrServicesMatchTransport.Relay : _transport, _useP2P);
+            if (ordinaryLobby)
+                DropMatchAdmission(manager);
+            return true;
+        }
+
+        public override void ConfigureServerTransport(NetworkManager manager, ConnectionInfo connection)
+        {
+            base.ConfigureServerTransport(manager, connection);
+            DropMatchAdmission(manager);
+        }
+
+        // An earlier match's admission must not guard a lobby's game.
+        static void DropMatchAdmission(NetworkManager manager)
+        {
 #if PURR_SERVICES_MATCHMAKING
-            if (ordinaryLobby && manager.authenticator is PurrServicesMatchAuthenticator admission)
+            if (manager.authenticator is PurrServicesMatchAuthenticator admission)
             {
                 admission.ResetContext();
                 manager.authenticator = null;
             }
 #endif
-            return true;
         }
 
         public static void ConfigureMatchTransport(NetworkManager manager, ConnectionInfo connection,
             PurrServicesMatchTransport mode, bool useP2P = false)
         {
             RequireOffline(manager);
-            if (string.IsNullOrWhiteSpace(connection.serverAddress)) throw new ArgumentException("A server address is required.");
             if (mode == PurrServicesMatchTransport.Relay)
             {
+                if (string.IsNullOrWhiteSpace(connection.serverAddress)) throw new ArgumentException("A server address is required.");
                 var relay = manager.transport as PurrTransport ?? GetOrAddComponent<PurrTransport>(manager.gameObject);
                 relay.roomName = connection.serverAddress;
                 relay.useNat = useP2P;
                 manager.transport = relay;
             }
-            else
-            {
-                if (connection.serverPort < 1 || connection.serverPort > ushort.MaxValue)
-                    throw new ArgumentException("Direct UDP requires a port between 1 and 65535.");
-                var udp = manager.transport as UDPTransport ?? GetOrAddComponent<UDPTransport>(manager.gameObject);
-                if (!udp.isSupported) throw new NotSupportedException("Direct UDP is not supported on this platform. Use relay.");
-                udp.address = connection.serverAddress;
-                udp.serverPort = (ushort)connection.serverPort;
-                manager.transport = udp;
-            }
+            else UseUdp(manager, connection);
         }
 
         /// <summary>

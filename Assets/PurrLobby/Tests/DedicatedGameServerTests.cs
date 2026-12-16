@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+
+namespace PurrNet.Lobby.Tests
+{
+    /// <summary>What a game build started as a lobby's server reads, says and does.</summary>
+    public class DedicatedGameServerTests
+    {
+        static DedicatedGameServer.Settings Read(params string[] pairs)
+        {
+            var values = new Dictionary<string, string>();
+            for (int i = 0; i < pairs.Length; i += 2) values[pairs[i]] = pairs[i + 1];
+            return DedicatedGameServer.Settings.Read(name => values.TryGetValue(name, out var value) ? value : null);
+        }
+
+        [Test]
+        public void AnOrdinaryGameIsNotAServer() => Assert.IsNull(Read());
+
+        [Test]
+        public void TheStartVariablesMakeItAServer()
+        {
+            var settings = Read("PURR_SERVER_KEY", "gsk_1", "PURR_REPORT_URL", "https://example.com/g1",
+                "PURR_SERVER_ADDRESS", "203.0.113.7", "PURR_SERVER_PORT", "30123", "PURR_LISTEN_PORT", "7777");
+            Assert.AreEqual("gsk_1", settings.serverKey);
+            Assert.AreEqual("https://example.com/g1", settings.reportUrl);
+            Assert.AreEqual(7777, settings.listenPort);
+            Assert.AreEqual("{\"state\":\"running\",\"address\":\"203.0.113.7\",\"port\":30123}", settings.RunningReport());
+        }
+
+        [Test]
+        public void ItListensOnThePortPlayersUseUnlessToldOtherwise() =>
+            Assert.AreEqual(30123, Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "30123").listenPort);
+
+        [TestCase("PURR_REPORT_URL")]
+        [TestCase("PURR_SERVER_ADDRESS")]
+        [TestCase("PURR_SERVER_PORT")]
+        public void AMissingVariableIsNamed(string missing)
+        {
+            var pairs = new List<string>();
+            foreach (var (name, value) in new[] { ("PURR_SERVER_KEY", "k"), ("PURR_REPORT_URL", "u"), ("PURR_SERVER_ADDRESS", "a"), ("PURR_SERVER_PORT", "7777") })
+                if (name != missing) { pairs.Add(name); pairs.Add(value); }
+            var error = Assert.Throws<System.InvalidOperationException>(() => Read(pairs.ToArray()));
+            StringAssert.Contains(missing, error.Message);
+        }
+
+        [TestCase("0")]
+        [TestCase("65536")]
+        [TestCase("game")]
+        public void APortThatIsNoneIsNamed(string port)
+        {
+            var error = Assert.Throws<System.InvalidOperationException>(() =>
+                Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", port));
+            StringAssert.Contains("PURR_SERVER_PORT", error.Message);
+            StringAssert.Contains(port, error.Message);
+        }
+
+        [Test]
+        public void ItEndsOnceEveryoneLeftAndNotBefore()
+        {
+            var empty = new DedicatedGameServer.EmptyClock(firstPlayerWait: 300, emptyWait: 60);
+            Assert.IsFalse(empty.IsOver(0, 0));
+            Assert.IsFalse(empty.IsOver(0, 299), "players are still loading");
+            Assert.IsFalse(empty.IsOver(2, 299));
+            Assert.IsFalse(empty.IsOver(0, 300));
+            Assert.IsFalse(empty.IsOver(1, 350), "someone reconnected");
+            Assert.IsFalse(empty.IsOver(0, 360));
+            Assert.IsFalse(empty.IsOver(0, 419));
+            Assert.IsTrue(empty.IsOver(0, 420));
+        }
+
+        [Test]
+        public void ItEndsWhenNobodyEverCame()
+        {
+            var empty = new DedicatedGameServer.EmptyClock(firstPlayerWait: 300, emptyWait: 60);
+            Assert.IsFalse(empty.IsOver(0, 10));
+            Assert.IsTrue(empty.IsOver(0, 310));
+        }
+
+        [TestCase(200L, "Done")]
+        [TestCase(0L, "Retry")]
+        [TestCase(429L, "Retry")]
+        [TestCase(503L, "Retry")]
+        [TestCase(409L, "Stop")]
+        [TestCase(401L, "Stop")]
+        public void AReportIsSentAgainOnlyWhenThatCanHelp(long status, string expected) =>
+            Assert.AreEqual(expected, DedicatedGameServer.Judge(status).ToString());
+    }
+}

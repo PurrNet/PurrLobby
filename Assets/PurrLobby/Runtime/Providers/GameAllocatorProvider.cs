@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using PurrNet.Logging;
+using PurrNet.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -92,6 +93,13 @@ namespace PurrNet.Lobby
                 return;
             }
 
+            if (connection.isDedicatedServer)
+            {
+                ConfigureServerTransport(networkManager, connection);
+                networkManager.StartClient();
+                return;
+            }
+
             if (shouldBeHost && !supportsHosting)
             {
                 PurrLogger.LogWarning($"`{name}` does not support hosting; connecting as client instead.");
@@ -111,6 +119,29 @@ namespace PurrNet.Lobby
         /// Return false to abort the connection attempt (log the reason).
         /// </summary>
         protected abstract bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost);
+
+        /// <summary>
+        /// Configures the transport for a game on a dedicated server, on the clients and on the server itself
+        /// (which listens on the port). UDP; override it for a game whose servers use another transport.
+        /// </summary>
+        public virtual void ConfigureServerTransport(NetworkManager manager, ConnectionInfo connection) =>
+            UseUdp(manager, connection);
+
+        protected static void UseUdp(NetworkManager manager, ConnectionInfo connection)
+        {
+            if (string.IsNullOrWhiteSpace(connection.serverAddress))
+                throw new ArgumentException("A server address is required.");
+            if (connection.serverPort < 1 || connection.serverPort > ushort.MaxValue)
+                throw new ArgumentException("Direct UDP requires a port between 1 and 65535.");
+
+            var udp = manager.transport as UDPTransport ?? GetOrAddComponent<UDPTransport>(manager.gameObject);
+            if (!udp.isSupported)
+                throw new NotSupportedException("Direct UDP is not supported on this platform. Use relay.");
+
+            udp.address = connection.serverAddress;
+            udp.serverPort = (ushort)connection.serverPort;
+            manager.transport = udp;
+        }
 
         /// <summary>
         /// Loads the game scene and captures the menu scene to return to. Concrete allocators call this

@@ -141,6 +141,33 @@ Full documentation, including scene setup, provider settings, UI customization
 and writing your own backend, is at
 [purrnet.dev/docs](https://purrnet.dev/docs).
 
+## Dedicated Servers
+
+With the PurrNet Services provider, a lobby's game can run on a server your own
+cloud function starts, where PurrNet has opened this for your project. Players
+need nothing new: the lobby waits for the server and everyone joins it.
+
+The server is your normal game build, a Linux server build for example. Start it
+with these environment variables and it runs as the server instead of showing the
+menu:
+
+| Variable | Value |
+|----------|-------|
+| `PURR_SERVER_KEY` | `serverKey` from the function's call |
+| `PURR_REPORT_URL` | `reportUrl` from the function's call |
+| `PURR_SERVER_ADDRESS` | host name or IP players connect to |
+| `PURR_SERVER_PORT` | UDP port players connect to |
+| `PURR_LISTEN_PORT` | only when the port inside the container differs |
+
+It loads the allocator's game scene, says when players can join, and quits when
+the game is over, 60 seconds after the last player left, or after 5 minutes if
+nobody came.
+
+Good to know: anyone who has the server's address can connect, so check players
+in your game if that matters. The server is in no lobby, so
+`GameSession.TryGetLobbyPlayer` finds nobody there. Browsers cannot use UDP:
+override `ConfigureServerTransport` on your allocator for a WebGL game.
+
 ## Writing A Backend
 
 Implement the provider base classes in `Assets/PurrLobby/Runtime/Providers`:
