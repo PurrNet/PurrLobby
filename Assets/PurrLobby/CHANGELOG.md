@@ -1,3 +1,10 @@
+# [1.3.0-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.2.1-beta.1...v1.3.0-beta.1) (2026-12-16)
+
+
+### Features
+
+* start a lobby's game through PurrServices ([c3b20e3](https://github.com/PurrNet/PurrLobby/commit/c3b20e394a370a79ca141bc0616eaf8f05bf233e))
+
 ## [1.2.1-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.2.0...v1.2.1-beta.1) (2026-12-14)
 
 
