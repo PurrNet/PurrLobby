@@ -339,7 +339,11 @@ namespace PurrNet.Lobby.PurrNet
                     {
                         StopPolling();
                         if (response.data.state == "cancelled") CancelLocally(ticket);
-                        else FailMatch(ticket, "Your matchmaking ticket expired or ended. Start a new search.");
+                        else
+                        {
+                            var message = await EndedMessageAsync(client, response.data.matchId);
+                            if (generation == _generation && !IsStale(ticket)) FailMatch(ticket, message);
+                        }
                         return;
                     }
                     await WaitAsync(TimeSpan.FromSeconds(Math.Max(3, _pollInterval)), cancellationToken);
@@ -352,6 +356,37 @@ namespace PurrNet.Lobby.PurrNet
                     await EndFailed(client, ticket, "Matchmaking connection failed. Please try again.");
             }
         }
+
+        /// <summary>Why a search is over. A match that got no server says so: searching again may well find one.</summary>
+        private static async Task<string> EndedMessageAsync(IMatchmakingClient client, string matchId)
+        {
+            if (!string.IsNullOrEmpty(matchId))
+            {
+                var match = await client.GetMatchAsync(matchId, CancellationToken.None);
+                switch (match.data?.reason)
+                {
+                    case "game_servers_full":
+                    case "game_starts_per_day":
+                    case "game_server_hours":
+                        return "All game servers are in use. Try again in a moment.";
+                    case "game_starts_per_player":
+                        return "You started the most games allowed for now. Try again later.";
+                    case "start_timeout":
+                    case "start_failed":
+                    case "game_start_failed":
+                    case "game_start_refused":
+                        return "The game server could not be started. Search again.";
+                }
+            }
+            return "Your matchmaking ticket expired or ended. Start a new search.";
+        }
+
+        /// <summary>
+        /// Whether a dedicated match's address is a server's, joined directly. A studio's own allocator may publish a
+        /// relay room instead: a name, not a host.
+        /// </summary>
+        private static bool IsServerAddress(MatchmakingConnection connection) =>
+            connection.serverPort > 0 && (connection.serverAddress.Contains('.') || connection.serverAddress.Contains(':'));
 
         private static bool Transient(int status) => status == 0 || status == 429 || status >= 500;
         private Task Backoff(int retryAfterSeconds, int failures, CancellationToken cancellationToken) =>
@@ -386,7 +421,8 @@ namespace PurrNet.Lobby.PurrNet
                 connection = new ConnectionInfo
                 {
                     serverAddress = match.connection.serverAddress, serverPort = match.connection.serverPort,
-                    connectionToken = match.connection.connectionToken, hostId = match.connection.hostId
+                    connectionToken = match.connection.connectionToken, hostId = match.connection.hostId,
+                    isDedicatedServer = match.hosting == "dedicated" && IsServerAddress(match.connection)
                 }
             });
         }

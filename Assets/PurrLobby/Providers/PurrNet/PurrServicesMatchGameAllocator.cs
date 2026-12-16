@@ -207,6 +207,11 @@ namespace PurrNet.Lobby.PurrNet
 
         protected override bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost)
         {
+            if (connection.isDedicatedServer)
+            {
+                ConfigureServerTransport(manager, connection);
+                return true;
+            }
             bool ordinaryLobby = string.IsNullOrEmpty(connection.connectionToken);
             ConfigureMatchTransport(manager, connection, ordinaryLobby ? PurrServicesMatchTransport.Relay : _transport, _useP2P);
             if (ordinaryLobby)
@@ -218,6 +223,11 @@ namespace PurrNet.Lobby.PurrNet
         {
             base.ConfigureServerTransport(manager, connection);
             DropMatchAdmission(manager);
+#if PURR_SERVICES_MATCHMAKING
+            var server = DedicatedGameServer.current;
+            if (server && server.matchId != null)
+                GetOrAddComponent<PurrServicesMatchAuthenticator>(manager.gameObject).SetupDedicatedServer(manager, server);
+#endif
         }
 
         // An earlier match's admission must not guard a lobby's game.

@@ -60,6 +60,21 @@ namespace PurrNet.Lobby.PurrNet
             Setup(manager, matchId, null, null, client.VerifyAdmissionAsync);
         }
 
+        /// <summary>A server PurrNet started for a match: it checks its players with its own key.</summary>
+        public void SetupDedicatedServer(NetworkManager manager, DedicatedGameServer server)
+        {
+            if (!server) throw new ArgumentNullException(nameof(server));
+            Setup(manager, server.matchId, null, null, async (_, playerId, connectionToken, cancellation) =>
+            {
+                var team = await server.CheckPlayerAsync(playerId, connectionToken, cancellation);
+                return new HttpResult<MatchmakingAdmission>
+                {
+                    success = true,
+                    data = new MatchmakingAdmission { valid = team.HasValue, playerId = playerId, team = team }
+                };
+            });
+        }
+
         /// <summary>Configure a verifier supplied by a trusted server integration.</summary>
         public void Setup(NetworkManager manager, string matchId, string playerId,
             string connectionToken, VerifyAdmission verify)
