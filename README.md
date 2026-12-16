@@ -154,7 +154,9 @@ Lobby objects should implement the contracts in
 `Assets/PurrLobby/Runtime/Contracts`, especially `ILobby`, `IPlayer`,
 `IMetadata`, and `ILobbyChat`. The PurrNet provider under
 `Assets/PurrLobby/Providers/PurrNet` is the smallest complete example; Nakama
-is a fuller reference for relayed-match lobby state.
+is a fuller reference for relayed-match lobby state. A lobby whose service starts
+the game itself also implements `IGameStartingLobby`; the PurrNet allocators then
+use the address it answers (PurrServices 1.4.0-beta.4 and newer).
 
 ## License
 
