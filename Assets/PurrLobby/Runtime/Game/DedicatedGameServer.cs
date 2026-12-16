@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using PurrNet.Transports;
 using UnityEngine;
@@ -8,10 +9,11 @@ using UnityEngine.Networking;
 namespace PurrNet.Lobby
 {
     /// <summary>
-    /// Makes a game build the dedicated server of a lobby's game. Nothing to place in a scene: start the same build
-    /// with the variables below and <see cref="LobbyManager"/> runs it as the server instead of showing the menu.
-    /// It loads the allocator's game scene, listens, says where players can join, and says so and quits once
-    /// everyone has left.
+    /// Makes a game build the dedicated server of a lobby's game or of a match. Nothing to place in a scene: start the
+    /// same build with the variables below and <see cref="LobbyManager"/> runs it as the server instead of showing the
+    /// menu. It loads the allocator's game scene, listens, says where players can join, and says so and quits once
+    /// everyone has left. A match's server lets in only that match's players; a competitive one reports who won with
+    /// <see cref="ReportResultAsync"/>.
     ///
     /// PURR_SERVER_KEY, PURR_REPORT_URL: the start call's <c>serverKey</c> and <c>reportUrl</c>.
     /// PURR_SERVER_ADDRESS, PURR_SERVER_PORT: where players reach this server.
@@ -23,6 +25,7 @@ namespace PurrNet.Lobby
         private const float EmptyWait = 60;
         private const float ReportWait = 180;
         private const float StoppedReportWait = 20;
+        private const float PlayerCheckWait = 10;
 
         internal enum Answer { Done, Retry, Stop }
 
@@ -34,10 +37,38 @@ namespace PurrNet.Lobby
             public int port;
         }
 
+        [Serializable]
+        private struct PlayerCheck
+        {
+            public string playerId;
+            public string connectionToken;
+        }
+
+        [Serializable]
+        private struct PlayerCheckAnswer
+        {
+            public bool valid;
+            public int team;
+        }
+
         internal sealed class Settings
         {
             public string serverKey;
             public string reportUrl;
+            /// <summary>The match this server runs; null when it runs a lobby's game.</summary>
+            public string matchId
+            {
+                get
+                {
+                    const string key = "?match=";
+                    int at = reportUrl.IndexOf(key, StringComparison.Ordinal);
+                    return at < 0 ? null : reportUrl[(at + key.Length)..];
+                }
+            }
+
+            /// <summary>Where this server asks something of its match ("verify", "result").</summary>
+            public string MatchUrl(string action) => $"{reportUrl[..reportUrl.IndexOf('?')]}/{action}";
+
             public string address;
             public int port;
             public int listenPort;
@@ -111,6 +142,48 @@ namespace PurrNet.Lobby
         private EmptyClock _empty;
         private NetworkManager _manager;
         private bool _isOpen;
+        private Task<bool> _result;
+
+        /// <summary>The server this process runs, or null in an ordinary game.</summary>
+        public static DedicatedGameServer current { get; private set; }
+
+        /// <summary>The match this server runs; null when it runs a lobby's game.</summary>
+        public string matchId => _settings?.matchId;
+
+        /// <summary>
+        /// Reports who won the match, once: the index of the winning team, or null for a draw. Competitive queues change
+        /// the ratings by it; a match whose server ends without one counts for nobody. The server waits for it to arrive
+        /// before it quits. False when it was not taken (the log says why).
+        /// </summary>
+        public Task<bool> ReportResultAsync(int? winningTeam)
+        {
+            if (matchId == null)
+                throw new InvalidOperationException("This server runs a lobby's game, which has no result to report.");
+            return _result ??= Report();
+
+            async Task<bool> Report() => await Send(_settings.MatchUrl("result"), ResultReport(matchId, winningTeam), ReportWait) != null;
+        }
+
+        // One match has one result, so the match's id names it: sent again, it is the same one.
+        internal static string ResultReport(string matchId, int? winningTeam) =>
+            $"{{\"resultId\":\"{matchId}\",\"winningTeam\":{(winningTeam.HasValue ? winningTeam.Value.ToString() : "null")}}}";
+
+        /// <summary>The team of a player who belongs to this server's match, or null when they do not.</summary>
+        public async Task<int?> CheckPlayerAsync(string playerId, string connectionToken, CancellationToken cancellation = default)
+        {
+            var answer = await Send(_settings.MatchUrl("verify"),
+                JsonUtility.ToJson(new PlayerCheck { playerId = playerId, connectionToken = connectionToken }), PlayerCheckWait, cancellation);
+            if (string.IsNullOrEmpty(answer))
+                return null;
+            var check = JsonUtility.FromJson<PlayerCheckAnswer>(answer);
+            return check.valid ? check.team : null;
+        }
+
+        private void OnDestroy()
+        {
+            if (current == this)
+                current = null;
+        }
 
         /// <summary>True when this process was started as a server; it then runs as one and the menu is not needed.</summary>
         internal static bool TryStart(GameAllocatorProvider allocator)
@@ -120,7 +193,8 @@ namespace PurrNet.Lobby
 
             var gameObject = new GameObject(nameof(DedicatedGameServer));
             DontDestroyOnLoad(gameObject);
-            gameObject.AddComponent<DedicatedGameServer>().Run(allocator);
+            current = gameObject.AddComponent<DedicatedGameServer>();
+            current.Run(allocator);
             return true;
         }
 
@@ -139,6 +213,8 @@ namespace PurrNet.Lobby
 
                 allocator.ConfigureServerTransport(_manager,
                     new ConnectionInfo { serverAddress = _settings.address, serverPort = _settings.listenPort, isDedicatedServer = true });
+                if (matchId != null && !_manager.authenticator)
+                    throw new InvalidOperationException($"`{allocator.GetType().Name}` does not check who joins, and a match's server may only let in its own players. Use the Matchmaking Game Allocator.");
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = _manager.tickRate;
                 _manager.StartServer();
@@ -147,7 +223,7 @@ namespace PurrNet.Lobby
                 if (!_manager || _manager.serverState != ConnectionState.Connected)
                     throw new InvalidOperationException($"The server could not listen on port {_settings.listenPort}. Is something else using it?");
 
-                if (!await Send(_settings.RunningReport(), ReportWait))
+                if (await Send(_settings.reportUrl, _settings.RunningReport(), ReportWait) == null)
                 {
                     Quit(1);
                     return;
@@ -190,8 +266,11 @@ namespace PurrNet.Lobby
 
         private async Task End(int exitCode)
         {
+            // The result first: a match whose server has stopped takes none any more.
+            if (_result != null)
+                await _result;
             if (_settings != null)
-                await Send(JsonUtility.ToJson(new Report { state = "stopped" }), StoppedReportWait);
+                await Send(_settings.reportUrl, JsonUtility.ToJson(new Report { state = "stopped" }), StoppedReportWait);
             Quit(exitCode);
         }
 
@@ -211,12 +290,14 @@ namespace PurrNet.Lobby
             _ => Answer.Stop
         };
 
-        private async Task<bool> Send(string report, float budget)
+        /// <summary>What PurrNet answered, or null when it refused or could not be reached in time.</summary>
+        private async Task<string> Send(string url, string report, float budget, CancellationToken cancellation = default)
         {
             float until = Time.realtimeSinceStartup + budget;
             while (true)
             {
-                using var request = new UnityWebRequest(_settings.reportUrl, UnityWebRequest.kHttpVerbPOST)
+                cancellation.ThrowIfCancellationRequested();
+                using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
                 {
                     uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(report)),
                     downloadHandler = new DownloadHandlerBuffer(),
@@ -230,13 +311,13 @@ namespace PurrNet.Lobby
 
                 var answer = Judge(request.responseCode);
                 if (answer == Answer.Done)
-                    return true;
+                    return request.downloadHandler.text;
 
                 bool isLast = answer == Answer.Stop || Time.realtimeSinceStartup >= until;
                 Debug.LogWarning($"[GameServer] The report was not taken ({request.responseCode} {request.error}): {request.downloadHandler.text}" +
                                  (isLast ? " Giving up." : " Trying again."));
                 if (isLast)
-                    return false;
+                    return null;
 
                 float next = Time.realtimeSinceStartup + 2;
                 while (Time.realtimeSinceStartup < next)

@@ -7,7 +7,7 @@ chosen on the project dashboard and decides how much there is to set up here.
 | | Casual | Competitive |
 | --- | --- | --- |
 | Unity setup | Queue Id and a game scene | Queue Id, game scene, sign-in, a result-reporting backend |
-| Hosting | A player hosts over the PurrNet relay | Dedicated server, or a player host over the relay |
+| Hosting | A player hosts over the PurrNet relay (or a dedicated server) | Dedicated server, or a player host over the relay |
 | Regions | The relay's, measured automatically | Automatic when player-hosted; Latency Probes for your own servers |
 | Ready check | None | Accept/Decline prompt |
 | Sign-in | Any, including device sign-in | Steam or username/password |
@@ -174,6 +174,12 @@ in a player build. The Unity integration does not infer scores or make a peer's
 unverified result authoritative.
 
 ## Dedicated games
+
+Where PurrNet has opened it for your project, PurrNet calls your cloud function
+for each match and your normal game build runs as its server, with nothing to
+claim and no project secret: see **Dedicated Servers** in the repository's
+README. Such a queue needs no regions of its own; it then plays in the relay's.
+Otherwise you run the servers and they ask for matches, as follows.
 
 Run a dedicated Unity build or external allocator using the project's secret
 key from its runtime environment. Provisioning machines/containers remains the

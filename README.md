@@ -143,9 +143,11 @@ and writing your own backend, is at
 
 ## Dedicated Servers
 
-With the PurrNet Services provider, a lobby's game can run on a server your own
-cloud function starts, where PurrNet has opened this for your project. Players
-need nothing new: the lobby waits for the server and everyone joins it.
+With the PurrNet Services provider, a lobby's game or a matchmaking match can run
+on a server your own cloud function starts, where PurrNet has opened this for
+your project. Players need nothing new: the lobby or the search waits for the
+server and everyone joins it. For matches, set the queue's hosting to dedicated
+server on the dashboard.
 
 The server is your normal game build, a Linux server build for example. Start it
 with these environment variables and it runs as the server instead of showing the
@@ -163,8 +165,18 @@ It loads the allocator's game scene, says when players can join, and quits when
 the game is over, 60 seconds after the last player left, or after 5 minutes if
 nobody came.
 
-Good to know: anyone who has the server's address can connect, so check players
-in your game if that matters. The server is in no lobby, so
+A match's server lets in only that match's players. In a competitive queue, say
+who won before you end the game (the team's index, or null for a draw):
+
+```csharp
+_ = DedicatedGameServer.current.ReportResultAsync(winningTeam);
+```
+
+The server waits for that report to arrive before it quits. A competitive match
+whose server ends without one changes nobody's rating.
+
+Good to know: anyone who has the address of a lobby's server can connect, so
+check players in your game if that matters. The server is in no lobby, so
 `GameSession.TryGetLobbyPlayer` finds nobody there. Browsers cannot use UDP:
 override `ConfigureServerTransport` on your allocator for a WebGL game.
 

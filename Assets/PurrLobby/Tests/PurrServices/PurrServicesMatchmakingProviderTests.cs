@@ -429,6 +429,29 @@ namespace PurrNet.Lobby.PurrServices.Tests
             Assert.AreEqual(1, _found.Count);
         }
 
+        // A server's address is joined directly. A relay room, which a studio's own allocator may publish, still is one.
+        [UnityTest]
+        public IEnumerator AMatchOnAServerIsJoinedAtItsAddress([Values("203.0.113.7", "eu1.example.com", "room")] string address)
+        {
+            _client.remote = Ticket("ticket", "matched", "match-one"); _client.match = Match("match-one", "active");
+            _client.match.connection.serverAddress = address; _client.match.connection.serverPort = 7777;
+            var start = _provider.StartMatchmaking(Request());
+            yield return Await(start); yield return Until(() => _found.Count == 1);
+            Assert.AreEqual(address != "room", _found[0].connection.isDedicatedServer);
+            Assert.AreEqual(7777, _found[0].connection.serverPort);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayersAreToldWhenNoServerCouldBeHad()
+        {
+            _client.remote = Ticket("ticket", "expired", "match-one"); _client.match = Match("match-one", "expired");
+            _client.match.reason = "game_servers_full";
+            var start = _provider.StartMatchmaking(Request());
+            yield return Await(start); yield return Until(() => _errors.Count == 1);
+            StringAssert.Contains("server", _errors[0]);
+            Assert.IsNull(_provider.ticket);
+        }
+
         [UnityTest]
         public IEnumerator ElectedHostHandoffRequiresListenerAcknowledgmentBeforePeersJoin()
         {

@@ -31,6 +31,22 @@ namespace PurrNet.Lobby.Tests
         public void ItListensOnThePortPlayersUseUnlessToldOtherwise() =>
             Assert.AreEqual(30123, Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "30123").listenPort);
 
+        [Test]
+        public void TheReportAddressSaysWhetherItRunsAMatch()
+        {
+            static DedicatedGameServer.Settings At(string url) =>
+                Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", url, "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "7777");
+            Assert.IsNull(At("https://example.com/api/game-servers/g1").matchId);
+            var match = At("https://example.com/api/game-servers/g1?match=g1");
+            Assert.AreEqual("g1", match.matchId);
+            Assert.AreEqual("https://example.com/api/game-servers/g1/verify", match.MatchUrl("verify"));
+        }
+
+        [TestCase(1, "{\"resultId\":\"m1\",\"winningTeam\":1}")]
+        [TestCase(null, "{\"resultId\":\"m1\",\"winningTeam\":null}")]
+        public void AResultNamesTheWinnerOrNobody(int? winner, string expected) =>
+            Assert.AreEqual(expected, DedicatedGameServer.ResultReport("m1", winner));
+
         [TestCase("PURR_REPORT_URL")]
         [TestCase("PURR_SERVER_ADDRESS")]
         [TestCase("PURR_SERVER_PORT")]
