@@ -85,6 +85,19 @@ namespace PurrNet.Lobby.Tests
         }
 
         [Test]
+        public void ItEndsByItselfAMinuteAfterItShouldHaveBeenStopped()
+        {
+            var clock = new DedicatedGameServer.EmptyClock(300, 60);
+            clock.EndAfter("{\"state\":\"running\",\"secondsLeft\":600}", 10);
+            Assert.IsFalse(clock.IsOver(4, 669));
+            Assert.IsTrue(clock.IsOver(4, 670));
+
+            var unlimited = new DedicatedGameServer.EmptyClock(300, 60);
+            unlimited.EndAfter("{\"state\":\"running\"}", 10);
+            Assert.IsFalse(unlimited.IsOver(4, 1_000_000), "an answer without a limit sets none");
+        }
+
+        [Test]
         public void ItEndsWhenNobodyEverCame()
         {
             var empty = new DedicatedGameServer.EmptyClock(firstPlayerWait: 300, emptyWait: 60);

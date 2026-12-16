@@ -200,16 +200,11 @@ namespace PurrNet.Lobby.Tests
         }
 
         [Test]
-        public async Task DuplicatePlayer_IsRejectedDuringVerificationAndAfterAdmission()
+        public async Task PlayerAlreadyIn_IsRejectedBeforeCallingVerifier()
         {
-            var completion = new TaskCompletionSource<HttpResult<MatchmakingAdmission>>();
             int calls = 0;
-            Setup((_, _, _, _) => { calls++; return completion.Task; });
-            var first = _admission.Validate(new Connection(1), Payload());
-            Assert.IsFalse((await _admission.Validate(new Connection(2), Payload())).success);
-            Assert.AreEqual(1, calls);
-            completion.SetResult(Accepted());
-            Assert.IsTrue((await first).success);
+            Setup((_, _, _, _) => { calls++; return Task.FromResult(Accepted()); });
+            Assert.IsTrue((await _admission.Validate(new Connection(1), Payload())).success);
             Assert.IsFalse((await _admission.Validate(new Connection(2), Payload())).success);
             Assert.AreEqual(1, calls);
         }
@@ -222,6 +217,32 @@ namespace PurrNet.Lobby.Tests
             Assert.IsTrue((await _admission.Validate(new Connection(1), Payload())).success);
             Assert.IsFalse((await _admission.Validate(new Connection(1), Payload("other-player"))).success);
             Assert.AreEqual(1, calls);
+        }
+
+        [Test]
+        public async Task SomebodyElseNamingAPlayer_DoesNotKeepThatPlayerOut()
+        {
+            var junk = new TaskCompletionSource<HttpResult<MatchmakingAdmission>>();
+            Setup((_, player, token, _) => token == Token ? Task.FromResult(Accepted(player)) : junk.Task);
+            var forged = Payload();
+            forged.connectionToken = "guess";
+            var attack = _admission.Validate(new Connection(1), forged);
+            Assert.IsTrue((await _admission.Validate(new Connection(2), Payload())).success);
+            junk.SetResult(new HttpResult<MatchmakingAdmission> { success = true, data = new MatchmakingAdmission { valid = false } });
+            Assert.IsFalse((await attack).success);
+            Assert.IsTrue(_admission.TryGetConnection(PlayerId, out var connection));
+            Assert.AreEqual(new Connection(2), connection);
+        }
+
+        [Test]
+        public async Task TwoConnectionsOfOnePlayerCheckedAtOnce_AdmitOne()
+        {
+            var answer = new TaskCompletionSource<HttpResult<MatchmakingAdmission>>();
+            Setup((_, _, _, _) => answer.Task);
+            var first = _admission.Validate(new Connection(1), Payload());
+            var second = _admission.Validate(new Connection(2), Payload());
+            answer.SetResult(Accepted());
+            Assert.AreNotEqual((await first).success, (await second).success);
         }
 
         [Test]
@@ -265,8 +286,8 @@ namespace PurrNet.Lobby.Tests
             var newAttempt = _admission.Validate(new Connection(1), Payload());
             oldResponse.SetResult(Accepted());
             Assert.IsFalse((await oldAttempt).success);
-            Assert.IsFalse((await _admission.Validate(new Connection(2), Payload())).success,
-                "The old attempt's cleanup must not erase the replacement attempt's player reservation.");
+            Assert.IsFalse((await _admission.Validate(new Connection(1), Payload())).success,
+                "The old attempt's cleanup must not erase the replacement attempt, which still holds its connection.");
             newResponse.SetResult(Accepted());
             Assert.IsTrue((await newAttempt).success);
             Assert.IsTrue(_admission.TryGetConnection(PlayerId, out var connection));
