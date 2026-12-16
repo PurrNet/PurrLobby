@@ -1,3 +1,10 @@
+# [1.3.0-beta.3](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.2...v1.3.0-beta.3) (2026-12-16)
+
+
+### Features
+
+* matchmaking matches on dedicated servers PurrNet starts ([4114ff3](https://github.com/PurrNet/PurrLobby/commit/4114ff3c712bd8a56a32685d8de1a4c6489c18f7))
+
 # [1.3.0-beta.2](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.1...v1.3.0-beta.2) (2026-12-16)
 
 
