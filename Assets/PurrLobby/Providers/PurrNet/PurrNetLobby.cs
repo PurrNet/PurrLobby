@@ -1,11 +1,15 @@
 #if PURR_SERVICES
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using PurrNet.Services;
 
 namespace PurrNet.Lobby.PurrNet
 {
     public class PurrNetLobby : LobbyBase<PurrNetPlayer>, IDisposable
+#if PURR_SERVICES_GAMES
+        , IGameStartingLobby
+#endif
     {
         public override string id => _lastData.id;
 
@@ -149,6 +153,29 @@ namespace PurrNet.Lobby.PurrNet
             _lastData.joinable = isJoinable;
             _service.SetJoinableAsync(_lastData.id, isJoinable).Forget("[PurrNetLobby] SetJoinable failed");
         }
+
+#if PURR_SERVICES_GAMES
+        public async Task<GameStartResponse> StartGame() => ToGameStart(await _service.StartGameAsync(id));
+
+        internal static GameStartResponse ToGameStart(StartGameResult result)
+        {
+            if (!result.success)
+                return GameStartResponse.Failure(result.error);
+
+            var game = result.game;
+            if (game?.join == null)
+                return GameStartResponse.Failure($"The lobby's game is {game?.state ?? "missing"}, so there is nothing to join yet. Try again in a moment.");
+
+            if (game.join.kind != "relay")
+                return GameStartResponse.Failure($"The lobby's game runs on a {game.join.kind}, which this version of PurrLobby can't join. Update PurrLobby.");
+
+            return GameStartResponse.Success(new ConnectionInfo
+            {
+                serverAddress = game.join.address,
+                hostId = game.hostPlayerId,
+            });
+        }
+#endif
 
         public override void LeaveLobby()
         {

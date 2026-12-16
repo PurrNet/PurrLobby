@@ -24,6 +24,11 @@
     "versionDefines": [
         {
             "name": "dev.purrnet.services",
+            "expression": "1.4.0-beta.4",
+            "define": "PURR_SERVICES_GAMES"
+        },
+        {
+            "name": "dev.purrnet.services",
             "expression": "1.3.0-beta.1",
             "define": "PURR_SERVICES_MATCHMAKING"
         },

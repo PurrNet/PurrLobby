@@ -41,13 +41,19 @@ namespace PurrNet.Lobby.PurrNet
         Action _sessionChanged;
 #endif
 
-        public override Task<GameStartResponse> AllocateGame(ILobby lobby) =>
-            Task.FromResult(lobby == null
-                ? GameStartResponse.Failure("A lobby is required.")
-                : GameStartResponse.Success(new ConnectionInfo
-                {
-                    serverAddress = "PURRLOBBY_GAME_" + lobby.id, hostId = lobby.owner?.id
-                }));
+        public override Task<GameStartResponse> AllocateGame(ILobby lobby)
+        {
+            if (lobby == null)
+                return Task.FromResult(GameStartResponse.Failure("A lobby is required."));
+
+            if (lobby is IGameStartingLobby starting)
+                return starting.StartGame();
+
+            return Task.FromResult(GameStartResponse.Success(new ConnectionInfo
+            {
+                serverAddress = "PURRLOBBY_GAME_" + lobby.id, hostId = lobby.owner?.id
+            }));
+        }
 
         public override Task<GameStartResponse> AllocateGame(MatchResult matchResult)
         {

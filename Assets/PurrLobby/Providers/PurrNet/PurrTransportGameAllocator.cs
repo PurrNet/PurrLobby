@@ -12,6 +12,9 @@ namespace PurrNet.Lobby.PurrNet
 
         public override Task<GameStartResponse> AllocateGame(ILobby lobby)
         {
+            if (lobby is IGameStartingLobby starting)
+                return starting.StartGame();
+
             return Task.FromResult(GameStartResponse.Success(new ConnectionInfo
             {
                 serverAddress = "PURRLOBBY_GAME_" + lobby.id,
