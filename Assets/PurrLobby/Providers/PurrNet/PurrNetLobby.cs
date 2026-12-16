@@ -1,6 +1,7 @@
 #if PURR_SERVICES
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using PurrNet.Services;
 
@@ -68,6 +69,10 @@ namespace PurrNet.Lobby.PurrNet
         private void OnLobbySnapshot(LobbySnapshot snapshot)
         {
             _lastData = snapshot.lobby;
+#if PURR_SERVICES_GAMES
+            _game = snapshot.game;
+            _gameWait?.See(_game);
+#endif
 
             if (snapshot.metadata != null)
                 _metadata.ReplaceFrom(snapshot.metadata);
@@ -155,7 +160,58 @@ namespace PurrNet.Lobby.PurrNet
         }
 
 #if PURR_SERVICES_GAMES
-        public async Task<GameStartResponse> StartGame() => ToGameStart(await _service.StartGameAsync(id));
+        // The service gives a server 3 minutes to come up, then says the game failed.
+        private static readonly TimeSpan _longestStart = TimeSpan.FromMinutes(4);
+
+        private LobbyGame _game;
+        private GameWait _gameWait;
+
+        public async Task<GameStartResponse> StartGame()
+        {
+            var result = await _service.StartGameAsync(id);
+            if (!result.success || result.game == null || GameWait.IsSettled(result.game))
+                return ToGameStart(result);
+
+            // A server is coming up: the lobby's connection brings the rest. It may have already.
+            var wait = new GameWait(result.game.id);
+            _gameWait = wait;
+            wait.See(_game);
+            if (_disposed)
+                wait.Cancel();
+
+            using var answered = new CancellationTokenSource();
+            var tooLong = PurrServicesMatchGameAllocator.DelayAsync(_longestStart, answered.Token);
+            if (await Task.WhenAny(wait.game, tooLong) == wait.game)
+            {
+                answered.Cancel();
+                result.game = await wait.game;
+            }
+
+            if (result.game == null)
+                return GameStartResponse.Failure("The lobby was left while its game was starting.");
+            return ToGameStart(result);
+        }
+
+        /// <summary>Waits for a starting game to be joinable or over. Completes with null when the lobby is gone.</summary>
+        internal sealed class GameWait
+        {
+            private readonly string _id;
+            private readonly TaskCompletionSource<LobbyGame> _done = new();
+
+            public GameWait(string id) => _id = id;
+
+            public Task<LobbyGame> game => _done.Task;
+
+            public static bool IsSettled(LobbyGame game) => game.join != null || game.state is "stopped" or "failed";
+
+            public void See(LobbyGame game)
+            {
+                if (game != null && game.id == _id && IsSettled(game))
+                    _done.TrySetResult(game);
+            }
+
+            public void Cancel() => _done.TrySetResult(null);
+        }
 
         internal static GameStartResponse ToGameStart(StartGameResult result)
         {
@@ -164,16 +220,31 @@ namespace PurrNet.Lobby.PurrNet
 
             var game = result.game;
             if (game?.join == null)
-                return GameStartResponse.Failure($"The lobby's game is {game?.state ?? "missing"}, so there is nothing to join yet. Try again in a moment.");
+                return GameStartResponse.Failure(game?.reason switch
+                {
+                    "start_timeout" => "The game's server did not come up in time. Try again.",
+                    "start_failed" => "The game's server could not be started. Try again.",
+                    _ => $"The lobby's game is {game?.state ?? "missing"}, so there is nothing to join. Try again in a moment."
+                });
 
-            if (game.join.kind != "relay")
-                return GameStartResponse.Failure($"The lobby's game runs on a {game.join.kind}, which this version of PurrLobby can't join. Update PurrLobby.");
-
-            return GameStartResponse.Success(new ConnectionInfo
+            switch (game.join.kind)
             {
-                serverAddress = game.join.address,
-                hostId = game.hostPlayerId,
-            });
+                case "relay":
+                    return GameStartResponse.Success(new ConnectionInfo
+                    {
+                        serverAddress = game.join.address,
+                        hostId = game.hostPlayerId,
+                    });
+                case "server":
+                    return GameStartResponse.Success(new ConnectionInfo
+                    {
+                        serverAddress = game.join.address,
+                        serverPort = game.join.port,
+                        isDedicatedServer = true,
+                    });
+                default:
+                    return GameStartResponse.Failure($"The lobby's game runs on a {game.join.kind}, which this version of PurrLobby can't join. Update PurrLobby.");
+            }
         }
 #endif
 
@@ -188,6 +259,9 @@ namespace PurrNet.Lobby.PurrNet
             if (_disposed)
                 return;
             _disposed = true;
+#if PURR_SERVICES_GAMES
+            _gameWait?.Cancel();
+#endif
 
             _connection.onDestroyed -= OnLobbyDestroyed;
             _connection.onKicked -= OnLobbyDestroyed;

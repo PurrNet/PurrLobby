@@ -31,6 +31,9 @@ namespace PurrNet.Lobby
         {
             GameOrchestrator.active = _orchestrator;
 
+            if (DedicatedGameServer.TryStart(_orchestrator.gameAllocator))
+                return;
+
             if (_orchestrator.sessionProvider)
                 await _orchestrator.sessionProvider.Login(_stack);
 

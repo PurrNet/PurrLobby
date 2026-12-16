@@ -93,13 +93,13 @@ namespace PurrNet.Lobby.Tests
             Assert.IsFalse(starting.success);
             StringAssert.Contains("starting", starting.error);
 
-            var server = PurrNetLobby.ToGameStart(new Services.StartGameResult
+            var later = PurrNetLobby.ToGameStart(new Services.StartGameResult
             {
                 success = true,
-                game = new Services.LobbyGame { state = "running", join = new Services.LobbyGameJoin { kind = "server", address = "192.0.2.1", port = 7777 } }
+                game = new Services.LobbyGame { state = "running", join = new Services.LobbyGameJoin { kind = "later", address = "x" } }
             });
-            Assert.IsFalse(server.success, "a relay client cannot join a server's address");
-            StringAssert.Contains("server", server.error);
+            Assert.IsFalse(later.success, "a kind of join made after this version cannot be joined by it");
+            StringAssert.Contains("later", later.error);
         }
 #endif
     }
