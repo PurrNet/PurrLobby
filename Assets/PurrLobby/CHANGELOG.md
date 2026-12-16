@@ -1,3 +1,10 @@
+# [1.3.0-beta.2](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.1...v1.3.0-beta.2) (2026-12-16)
+
+
+### Features
+
+* run a lobby's game on a dedicated server and join it ([b008af1](https://github.com/PurrNet/PurrLobby/commit/b008af1cb54e94d96d25047892cddf027b77a186))
+
 # [1.3.0-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.2.1-beta.1...v1.3.0-beta.1) (2026-12-16)
 
 
