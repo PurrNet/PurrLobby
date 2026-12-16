@@ -1,3 +1,10 @@
+# [1.3.0-beta.4](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.3...v1.3.0-beta.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* a junk connection cannot keep a player out of a match, and a server nobody stopped ends by itself ([fd4c469](https://github.com/PurrNet/PurrLobby/commit/fd4c46920894a14891d51908d41ed2f502286ffb))
+
 # [1.3.0-beta.3](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.2...v1.3.0-beta.3) (2026-12-16)
 
 
