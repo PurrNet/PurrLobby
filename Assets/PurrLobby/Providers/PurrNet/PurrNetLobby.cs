@@ -1,6 +1,8 @@
 #if PURR_SERVICES
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using PurrNet.Services;
@@ -32,6 +34,8 @@ namespace PurrNet.Lobby.PurrNet
 
         private readonly string _localPlayerId;
 
+        private readonly string _playerToken;
+
         private readonly LobbyConnection _connection;
 
         private readonly PurrNetMetadata _metadata;
@@ -41,6 +45,7 @@ namespace PurrNet.Lobby.PurrNet
         public PurrNetLobby(LobbyService service, LobbyData data, string playerToken)
         {
             _localPlayerId = PurrServices.instance.auth.playerId;
+            _playerToken = playerToken;
             _service = service;
             _lastData = data;
             _connection = _service.Connect(data.id, playerToken);
@@ -170,7 +175,11 @@ namespace PurrNet.Lobby.PurrNet
         {
             var result = await _service.StartGameAsync(id);
             if (!result.success || result.game == null || GameWait.IsSettled(result.game))
+            {
+                // Already running: the answer can be here before the lobby's connection tells of it.
+                _game = result.game ?? _game;
                 return ToGameStart(result);
+            }
 
             // A server is coming up: the lobby's connection brings the rest. It may have already.
             var wait = new GameWait(result.game.id);
@@ -211,6 +220,26 @@ namespace PurrNet.Lobby.PurrNet
             }
 
             public void Cancel() => _done.TrySetResult(null);
+        }
+
+        /// <summary>What lets this player into the lobby's game on a server: made from their seat, for that game only.</summary>
+        internal (string gameId, string playerId, string pass) ServerPass(ConnectionInfo connection)
+        {
+            if (!TryGetServerPass(_game, connection, _playerToken, out var pass))
+                throw new InvalidOperationException($"The lobby says its game is at {connection.serverAddress}:{connection.serverPort}, but PurrNet knows of no such game of this lobby. Have the host start the game again.");
+            return (_game.id, _localPlayerId, pass);
+        }
+
+        // The address in the lobby's data is the host player's word: only the server PurrNet named gets a pass.
+        internal static bool TryGetServerPass(LobbyGame game, ConnectionInfo connection, string playerToken, out string pass)
+        {
+            pass = null;
+            if (game?.join is not { kind: "server" } join || join.address != connection.serverAddress || join.port != connection.serverPort)
+                return false;
+
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(playerToken));
+            pass = BitConverter.ToString(hmac.ComputeHash(Encoding.UTF8.GetBytes(game.id))).Replace("-", "").ToLowerInvariant();
+            return true;
         }
 
         internal static GameStartResponse ToGameStart(StartGameResult result)

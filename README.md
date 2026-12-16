@@ -165,8 +165,10 @@ It loads the allocator's game scene, says when players can join, and quits when
 the game is over, 60 seconds after the last player left, or after 5 minutes if
 nobody came.
 
-A match's server lets in only that match's players. In a competitive queue, say
-who won before you end the game (the team's index, or null for a draw):
+The server asks PurrNet about everyone who connects and lets in only the players
+of its lobby or match, so knowing its address is not enough and a kicked player
+cannot come back. In a competitive queue, say who won before you end the game
+(the team's index, or null for a draw):
 
 ```csharp
 _ = DedicatedGameServer.current.ReportResultAsync(winningTeam);
@@ -175,8 +177,8 @@ _ = DedicatedGameServer.current.ReportResultAsync(winningTeam);
 The server waits for that report to arrive before it quits. A competitive match
 whose server ends without one changes nobody's rating.
 
-Good to know: anyone who has the address of a lobby's server can connect, so
-check players in your game if that matters. The server is in no lobby, so
+Good to know: this check takes the place of an authenticator of your own on the
+`NetworkManager` for these games. The server is in no lobby, so
 `GameSession.TryGetLobbyPlayer` finds nobody there. Browsers cannot use UDP:
 override `ConfigureServerTransport` on your allocator for a WebGL game.
 

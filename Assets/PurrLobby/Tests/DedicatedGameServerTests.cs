@@ -36,10 +36,29 @@ namespace PurrNet.Lobby.Tests
         {
             static DedicatedGameServer.Settings At(string url) =>
                 Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", url, "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "7777");
-            Assert.IsNull(At("https://example.com/api/game-servers/g1").matchId);
+            var lobby = At("https://example.com/api/game-servers/g1");
+            Assert.IsNull(lobby.matchId);
+            Assert.AreEqual("g1", lobby.gameId);
+            Assert.AreEqual("https://example.com/api/game-servers/g1/verify", lobby.ActionUrl("verify"));
             var match = At("https://example.com/api/game-servers/g1?match=g1");
             Assert.AreEqual("g1", match.matchId);
-            Assert.AreEqual("https://example.com/api/game-servers/g1/verify", match.MatchUrl("verify"));
+            Assert.AreEqual("g1", match.gameId);
+            Assert.AreEqual("https://example.com/api/game-servers/g1/verify", match.ActionUrl("verify"));
+        }
+
+        [Test]
+        public void APlayerItLetInComesBackWithoutTheLobbyOnlyWherePlayersMayLeaveIt()
+        {
+            var may = new DedicatedGameServer.KnownPlayers("{\"state\":\"running\",\"playersMayLeaveLobby\":true}");
+            Assert.IsFalse(may.Knows("ann", "pass"));
+            may.Add("ann", "pass");
+            Assert.IsTrue(may.Knows("ann", "pass"));
+            Assert.IsFalse(may.Knows("ann", "guess"));
+            Assert.IsFalse(may.Knows("bob", "pass"));
+
+            var mayNot = new DedicatedGameServer.KnownPlayers("{\"state\":\"running\"}");
+            mayNot.Add("ann", "pass");
+            Assert.IsFalse(mayNot.Knows("ann", "pass"), "PurrNet is asked each time: they may have been kicked");
         }
 
         [TestCase(1, "{\"resultId\":\"m1\",\"winningTeam\":1}")]

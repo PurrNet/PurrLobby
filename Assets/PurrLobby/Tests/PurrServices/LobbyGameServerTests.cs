@@ -1,4 +1,5 @@
 #if PURR_SERVICES_GAMES
+using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using PurrNet.Lobby.PurrNet;
@@ -60,6 +61,65 @@ namespace PurrNet.Lobby.Tests
             var response = PurrNetLobby.ToGameStart(new StartGameResult { success = true, game = await wait.game });
             Assert.IsFalse(response.success);
             StringAssert.Contains("did not come up in time", response.error);
+        }
+
+        /// <summary>Makes this process the server, as its environment variables would.</summary>
+        static void RunAs(DedicatedGameServer server, string reportUrl)
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var type = typeof(DedicatedGameServer);
+            type.GetProperty("current", any)!.SetValue(null, server);
+            if (!server) return;
+            var settings = System.Activator.CreateInstance(type.GetNestedType("Settings", any)!);
+            settings.GetType().GetField("reportUrl", any)!.SetValue(settings, reportUrl);
+            type.GetField("_settings", any)!.SetValue(server, settings);
+        }
+
+        static bool Pass(LobbyGame game, string address, int port, out string pass) =>
+            PurrNetLobby.TryGetServerPass(game, new ConnectionInfo { serverAddress = address, serverPort = port, isDedicatedServer = true }, "seat-secret", out pass);
+
+        [Test]
+        public void APlayersPassIsMadeFromTheirSeatForThisGameOnly()
+        {
+            Assert.IsTrue(Pass(Running(), "192.0.2.1", 7777, out var pass));
+            // HMAC-SHA256("seat-secret", "g1"), as PurrNet computes it.
+            Assert.AreEqual("bcf68631fb973a30a4c4244a283c6ced1c068b72facfcf4b83677dabf006b94d", pass);
+            Assert.IsTrue(Pass(Running("g2"), "192.0.2.1", 7777, out var other));
+            Assert.AreNotEqual(pass, other);
+        }
+
+        [Test]
+        public void APassGoesOnlyToTheServerPurrNetNamed()
+        {
+            // The address in the lobby's data is the host player's word.
+            Assert.IsFalse(Pass(Running(), "198.51.100.66", 7777, out _));
+            Assert.IsFalse(Pass(Running(), "192.0.2.1", 7778, out _));
+            Assert.IsFalse(Pass(Starting, "192.0.2.1", 7777, out _));
+            Assert.IsFalse(Pass(null, "192.0.2.1", 7777, out _));
+        }
+
+        [TestCase(typeof(PurrTransportGameAllocator))]
+        [TestCase(typeof(PurrServicesMatchGameAllocator))]
+        public void EveryAllocatorsServerChecksWhoJoins(System.Type type)
+        {
+            var gameObject = new GameObject("manager");
+            gameObject.SetActive(false);
+            var manager = gameObject.AddComponent<NetworkManager>();
+            var server = gameObject.AddComponent<DedicatedGameServer>();
+            var allocator = (GameAllocatorProvider)ScriptableObject.CreateInstance(type);
+            try
+            {
+                RunAs(server, "https://example.com/api/game-servers/92db3997-e783-43f4-b6db-d691a8fa51d7");
+                allocator.ConfigureServerTransport(manager, new ConnectionInfo
+                    { serverAddress = "127.0.0.1", serverPort = 7777, isDedicatedServer = true });
+                Assert.IsInstanceOf<PurrServicesMatchAuthenticator>(manager.authenticator);
+            }
+            finally
+            {
+                RunAs(null, null);
+                Object.DestroyImmediate(allocator);
+                Object.DestroyImmediate(gameObject);
+            }
         }
 
         [TestCase(typeof(PurrTransportGameAllocator))]

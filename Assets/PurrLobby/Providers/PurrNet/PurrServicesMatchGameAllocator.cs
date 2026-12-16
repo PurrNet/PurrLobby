@@ -222,11 +222,8 @@ namespace PurrNet.Lobby.PurrNet
         public override void ConfigureServerTransport(NetworkManager manager, ConnectionInfo connection)
         {
             base.ConfigureServerTransport(manager, connection);
-            DropMatchAdmission(manager);
 #if PURR_SERVICES_MATCHMAKING
-            var server = DedicatedGameServer.current;
-            if (server && server.matchId != null)
-                GetOrAddComponent<PurrServicesMatchAuthenticator>(manager.gameObject).SetupDedicatedServer(manager, server);
+            PurrServicesMatchAuthenticator.Guard(manager, connection);
 #endif
         }
 
@@ -234,11 +231,7 @@ namespace PurrNet.Lobby.PurrNet
         static void DropMatchAdmission(NetworkManager manager)
         {
 #if PURR_SERVICES_MATCHMAKING
-            if (manager.authenticator is PurrServicesMatchAuthenticator admission)
-            {
-                admission.ResetContext();
-                manager.authenticator = null;
-            }
+            PurrServicesMatchAuthenticator.Remove(manager);
 #endif
         }
 

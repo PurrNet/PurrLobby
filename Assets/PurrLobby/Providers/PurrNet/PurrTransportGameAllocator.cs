@@ -27,12 +27,23 @@ namespace PurrNet.Lobby.PurrNet
             return LoadGameScene(_gameScene);
         }
 
+#if PURR_SERVICES_MATCHMAKING
+        public override void ConfigureServerTransport(NetworkManager manager, ConnectionInfo connection)
+        {
+            base.ConfigureServerTransport(manager, connection);
+            PurrServicesMatchAuthenticator.Guard(manager, connection);
+        }
+#endif
+
         protected override bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost)
         {
             var transport = manager.transport as PurrTransport ?? GetOrAddComponent<PurrTransport>(manager.gameObject);
             manager.transport = transport;
             transport.roomName = connection.serverAddress;
             transport.useNat = _useP2P;
+#if PURR_SERVICES_MATCHMAKING
+            PurrServicesMatchAuthenticator.Remove(manager);
+#endif
             return true;
         }
     }

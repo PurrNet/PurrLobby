@@ -38,6 +38,7 @@ namespace PurrNet.Lobby.PurrNet
         CancellationTokenSource _lifetime;
         ITransport _transport;
         VerifyAdmission _verify;
+        AuthenticationLayer _replaced;
         string _matchId;
         string _localPlayerId;
         string _localToken;
@@ -59,11 +60,38 @@ namespace PurrNet.Lobby.PurrNet
             Setup(manager, matchId, null, null, client.VerifyAdmissionAsync);
         }
 
-        /// <summary>A server PurrNet started for a match: it checks its players with its own key.</summary>
+        /// <summary>
+        /// For a game on a server PurrNet started, a lobby's or a match's. On the server: lets in only that game's
+        /// players. On a lobby player's side: proves who they are. A match's player gets theirs with the match.
+        /// </summary>
+        internal static void Guard(NetworkManager manager, ConnectionInfo connection)
+        {
+            Remove(manager);
+            var server = DedicatedGameServer.current;
+            if (server)
+            {
+                On(manager).SetupDedicatedServer(manager, server);
+                return;
+            }
+#if PURR_SERVICES_GAMES
+            if (string.IsNullOrEmpty(connection.connectionToken) && GameOrchestrator.active && GameOrchestrator.active.activeLobby is PurrNetLobby lobby)
+            {
+                var (gameId, playerId, pass) = lobby.ServerPass(connection);
+                On(manager).SetupClient(manager, gameId, playerId, pass);
+            }
+#endif
+        }
+
+        static PurrServicesMatchAuthenticator On(NetworkManager manager) =>
+            manager.TryGetComponent<PurrServicesMatchAuthenticator>(out var admission)
+                ? admission
+                : manager.gameObject.AddComponent<PurrServicesMatchAuthenticator>();
+
+        /// <summary>A server PurrNet started: it checks its players with its own key.</summary>
         public void SetupDedicatedServer(NetworkManager manager, DedicatedGameServer server)
         {
             if (!server) throw new ArgumentNullException(nameof(server));
-            Setup(manager, server.matchId, null, null, async (_, playerId, connectionToken, cancellation) =>
+            Setup(manager, server.gameId, null, null, async (_, playerId, connectionToken, cancellation) =>
             {
                 var team = await server.CheckPlayerAsync(playerId, connectionToken, cancellation);
                 return new HttpResult<MatchmakingAdmission>
@@ -96,9 +124,21 @@ namespace PurrNet.Lobby.PurrNet
             // The base authenticator only observes already authenticated
             // player departures. Raw disconnects must also fence pending HTTP.
             _transport.onDisconnected += OnDisconnected;
+            if (manager.authenticator != this)
+                _replaced = manager.authenticator;
             manager.authenticator = this;
             if (manager.authenticator != this)
                 throw new InvalidOperationException("The manager rejected the match authenticator.");
+        }
+
+        /// <summary>Takes an earlier game's check off the manager and puts the game's own back.</summary>
+        internal static void Remove(NetworkManager manager)
+        {
+            if (manager.authenticator is not PurrServicesMatchAuthenticator admission)
+                return;
+            admission.ResetContext();
+            manager.authenticator = admission._replaced;
+            admission._replaced = null;
         }
 
         protected override Task<AuthenticationRequest<MatchAuthPayload>> GetClientPayload()
