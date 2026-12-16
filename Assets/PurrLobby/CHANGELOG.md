@@ -1,3 +1,10 @@
+# [1.3.0-beta.5](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.4...v1.3.0-beta.5) (2026-12-16)
+
+
+### Features
+
+* A lobby's dedicated server lets in only the lobby's players ([0b3d64c](https://github.com/PurrNet/PurrLobby/commit/0b3d64c4f5d3b4b44dca9e74394cd7d1e7c83b29))
+
 # [1.3.0-beta.4](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.3...v1.3.0-beta.4) (2026-12-16)
 
 
