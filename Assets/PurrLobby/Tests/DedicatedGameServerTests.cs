@@ -61,6 +61,36 @@ namespace PurrNet.Lobby.Tests
             Assert.IsFalse(mayNot.Knows("ann", "pass"), "PurrNet is asked each time: they may have been kicked");
         }
 
+        [Test]
+        public void ALobbysServerHearsKicksOnItsOwnSocketAndAMatchsHasNone()
+        {
+            static DedicatedGameServer.Settings At(string url) =>
+                Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", url, "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "7777");
+            Assert.AreEqual("wss://example.com/ws/game-servers/g1", At("https://example.com/api/game-servers/g1").kicksUrl);
+            Assert.AreEqual("ws://127.0.0.1:5173/ws/game-servers/g1", At("http://127.0.0.1:5173/api/game-servers/g1").kicksUrl);
+            Assert.IsNull(At("https://example.com/api/game-servers/g1?match=g1").kicksUrl, "nobody is kicked from a match");
+        }
+
+        [Test]
+        public void AKickNamesWhoMustGoAndNothingElseDoes()
+        {
+            CollectionAssert.AreEqual(new[] { "ann", "bob" }, DedicatedGameServer.Kicked("{\"type\":\"kicked\",\"playerIds\":[\"ann\",\"bob\"]}"));
+            CollectionAssert.IsEmpty(DedicatedGameServer.Kicked("{\"type\":\"ping\"}"));
+            CollectionAssert.IsEmpty(DedicatedGameServer.Kicked("{\"type\":\"authenticated\"}"));
+            CollectionAssert.IsEmpty(DedicatedGameServer.Kicked("not json"));
+        }
+
+        [Test]
+        public void AKickedPlayerItKnewIsNoLongerLetBackIn()
+        {
+            var known = new DedicatedGameServer.KnownPlayers("{\"state\":\"running\",\"playersMayLeaveLobby\":true}");
+            known.Add("ann", "pass");
+            known.Add("bob", "pass2");
+            known.Forget("ann");
+            Assert.IsFalse(known.Knows("ann", "pass"));
+            Assert.IsTrue(known.Knows("bob", "pass2"));
+        }
+
         [TestCase(1, "{\"resultId\":\"m1\",\"winningTeam\":1}")]
         [TestCase(null, "{\"resultId\":\"m1\",\"winningTeam\":null}")]
         public void AResultNamesTheWinnerOrNobody(int? winner, string expected) =>
