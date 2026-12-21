@@ -1,3 +1,10 @@
+# [1.3.0-beta.6](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.5...v1.3.0-beta.6) (2026-12-21)
+
+
+### Features
+
+* a player kicked from the lobby is taken out of its running game ([fe678e6](https://github.com/PurrNet/PurrLobby/commit/fe678e6dfaebfb4472599eb104675be5eee275b2))
+
 # [1.3.0-beta.5](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.4...v1.3.0-beta.5) (2026-12-16)
 
 
