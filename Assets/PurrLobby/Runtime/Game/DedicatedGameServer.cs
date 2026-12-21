@@ -75,6 +75,27 @@ namespace PurrNet.Lobby
             /// <summary>Where this server asks something of its game ("verify", "result").</summary>
             public string ActionUrl(string action) => $"{path}/{action}";
 
+            /// <summary>
+            /// The socket a lobby's server hears its lobby's kicks on, next to its report address; null for a match,
+            /// whose players nobody kicks.
+            /// </summary>
+            public string kicksUrl
+            {
+                get
+                {
+                    if (matchId != null)
+                        return null;
+                    const string api = "/api/game-servers/";
+                    int at = path.IndexOf(api, StringComparison.Ordinal);
+                    if (at < 0)
+                        return null;
+                    var socket = path.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? "wss://" + path[8..]
+                        : path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "ws://" + path[7..]
+                        : null;
+                    return socket?.Replace(api, "/ws/game-servers/");
+                }
+            }
+
             public string address;
             public int port;
             public int listenPort;
@@ -144,6 +165,30 @@ namespace PurrNet.Lobby
 
             public bool Knows(string playerId, string connectionToken) =>
                 _passes.TryGetValue(playerId, out var pass) && pass == connectionToken;
+
+            /// <summary>Kicked: from now on PurrNet is asked again, and says no until they are back in the lobby.</summary>
+            public void Forget(string playerId) => _passes.Remove(playerId);
+        }
+
+        [Serializable]
+        private struct SocketMessage
+        {
+            public string type;
+            public string[] playerIds;
+        }
+
+        /// <summary>Whom a message on the kicks socket says to drop: nobody, unless it is a kick.</summary>
+        internal static string[] Kicked(string message)
+        {
+            try
+            {
+                var read = JsonUtility.FromJson<SocketMessage>(message);
+                return read.type == "kicked" && read.playerIds != null ? read.playerIds : Array.Empty<string>();
+            }
+            catch (ArgumentException)
+            {
+                return Array.Empty<string>();
+            }
         }
 
         /// <summary>Tells when a server has been empty long enough to end, or its time is long up.</summary>
@@ -194,6 +239,7 @@ namespace PurrNet.Lobby
         private NetworkManager _manager;
         private bool _isOpen;
         private Task<bool> _result;
+        private readonly CancellationTokenSource _lifetime = new();
 
         /// <summary>The server this process runs, or null in an ordinary game.</summary>
         public static DedicatedGameServer current { get; private set; }
@@ -241,8 +287,89 @@ namespace PurrNet.Lobby
 
         private void OnDestroy()
         {
+            _lifetime.Cancel();
             if (current == this)
                 current = null;
+        }
+
+        /// <summary>
+        /// A player the lobby's host kicks leaves the game too: PurrNet pushes each kick on this socket, and on every
+        /// (re)connection everyone kicked meanwhile. Nobody polls. Lost, it connects again, waiting longer each time.
+        /// </summary>
+        private async Task HearKicks(string url, CancellationToken lifetime)
+        {
+            if (url == null)
+                return;
+            float wait = 1;
+            while (!lifetime.IsCancellationRequested)
+            {
+                using (var socket = new System.Net.WebSockets.ClientWebSocket())
+                {
+                    socket.Options.SetRequestHeader("Authorization", "Bearer " + _settings.serverKey);
+                    try
+                    {
+                        await socket.ConnectAsync(new Uri(url), lifetime);
+                        wait = 1;
+                        var buffer = new byte[16 * 1024];
+                        while (socket.State == System.Net.WebSockets.WebSocketState.Open)
+                        {
+                            var text = await Receive(socket, buffer, lifetime);
+                            if (text == null)
+                                break;
+                            if (text.Contains("\"ping\""))
+                                await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes("{\"type\":\"pong\"}")),
+                                    System.Net.WebSockets.WebSocketMessageType.Text, true, lifetime);
+                            foreach (var playerId in Kicked(text))
+                                Drop(playerId);
+                        }
+                        // Refused: a wrong key, or a game that is over. Asking again changes nothing.
+                        if (socket.CloseStatus == (System.Net.WebSockets.WebSocketCloseStatus)4001)
+                        {
+                            Debug.LogWarning($"[GameServer] PurrNet stopped telling this server about kicks: {socket.CloseStatusDescription}");
+                            return;
+                        }
+                    }
+                    catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning($"[GameServer] Lost the socket PurrNet tells kicks on ({e.Message}); connecting again in {wait:0} s.");
+                    }
+                }
+                try { await Task.Delay(TimeSpan.FromSeconds(wait), lifetime); }
+                catch (OperationCanceledException) { return; }
+                wait = Math.Min(wait * 2, 30);
+            }
+        }
+
+        /// <summary>One whole message, or null once the socket closed.</summary>
+        private static async Task<string> Receive(System.Net.WebSockets.ClientWebSocket socket, byte[] buffer, CancellationToken lifetime)
+        {
+            int length = 0;
+            while (true)
+            {
+                var part = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, length, buffer.Length - length), lifetime);
+                if (part.MessageType == System.Net.WebSockets.WebSocketMessageType.Close)
+                    return null;
+                length += part.Count;
+                if (part.EndOfMessage)
+                    return Encoding.UTF8.GetString(buffer, 0, length);
+                if (length == buffer.Length)
+                    throw new InvalidOperationException("PurrNet sent a message longer than 16 KiB.");
+            }
+        }
+
+        /// <summary>Takes a kicked player out of the game, and keeps them out until they are back in the lobby.</summary>
+        private void Drop(string playerId)
+        {
+            _known?.Forget(playerId);
+            if (!_manager || _manager.authenticator is not IProvideConnectionToPlayerID players
+                || !players.TryGetConnection(playerId, out var connection))
+                return;
+            Debug.Log("[GameServer] A player the lobby's host kicked was taken out of the game.");
+            _manager.transport.transport.CloseConnection(connection);
         }
 
         /// <summary>True when this process was started as a server; it then runs as one and the menu is not needed.</summary>
@@ -295,6 +422,7 @@ namespace PurrNet.Lobby
                 _empty.EndAfter(answer, Time.realtimeSinceStartup);
                 _known = new KnownPlayers(answer);
                 _isOpen = true;
+                _ = HearKicks(_settings.kicksUrl, _lifetime.Token);
             }
             catch (Exception e)
             {
