@@ -1,4 +1,4 @@
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using PurrNet.Utils;
 using UnityEngine;
 

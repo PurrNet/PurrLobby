@@ -108,14 +108,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 3820098720286823964}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f0a2ceb8b7cc9a94fbe2f4773dd78b74, type: 3}
+  m_Script: {fileID: 11500000, guid: 10b9deccb601a8f2aa4083ab9b72f7ce, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ViewStack
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ViewStack
   _parent: {fileID: 1304212779348495067}
   _prefabs: {fileID: 0}
   _prefabCollections:
   - {fileID: 11400000, guid: f920e3ef4df44f047bf2471a86a0073c, type: 2}
-  _colorPalette: {fileID: 11400000, guid: 4cab5bb920e59c44494e417b637cd042, type: 2}
+  _colorPalette: {fileID: 11400000, guid: fdefa79a3f965fc39ee43e3d237d7cc0, type: 2}
   _pushOnStart: {fileID: 0}
   _orderOffset: 0
 --- !u!1 &8442040654286270487

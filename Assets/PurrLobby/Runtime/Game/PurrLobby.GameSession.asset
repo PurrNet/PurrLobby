@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3693dba75bd149b395059e46a2887115, type: 3}
+  m_Script: {fileID: 11500000, guid: 064ce4a12b8f6cb57cf889c55dafef8c, type: 3}
   m_Name: PurrLobby.GameSession
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ViewCollection
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ViewCollection
   autoGenerate: 1
   folders:
   - {fileID: 102900000, guid: 029b0f10a4b8c5141a1603f4b4f8eeaa, type: 3}

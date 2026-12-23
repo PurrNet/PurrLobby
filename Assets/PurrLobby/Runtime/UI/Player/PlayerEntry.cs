@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;

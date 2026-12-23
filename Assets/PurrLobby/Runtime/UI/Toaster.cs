@@ -1,5 +1,5 @@
 using System;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 
 namespace PurrNet.Lobby

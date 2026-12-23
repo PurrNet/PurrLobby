@@ -1,6 +1,6 @@
 using System;
 using System.Collections;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 
 namespace PurrNet.Lobby

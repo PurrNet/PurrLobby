@@ -3,7 +3,7 @@
 #endif
 using System;
 using System.Threading.Tasks;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 #if PURR_SERVICES_STEAM && STEAMWORKS && !DISABLESTEAMWORKS
 using PurrNet.Lobby.Steam;

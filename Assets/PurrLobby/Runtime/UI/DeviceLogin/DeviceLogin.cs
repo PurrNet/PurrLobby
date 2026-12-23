@@ -3,9 +3,8 @@ using System.Collections;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
-using PurrNet.UI.HeroUI;
 
 namespace PurrNet.Lobby
 {

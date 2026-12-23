@@ -2,7 +2,7 @@
 #define DISABLESTEAMWORKS
 #endif
 using System.Threading.Tasks;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 #if STEAMWORKS && !DISABLESTEAMWORKS
 using Steamworks;
