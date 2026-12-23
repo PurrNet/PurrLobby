@@ -128,7 +128,10 @@ assembly progress for a custom party UI. This does not silently enroll an
 existing lobby's members; each member explicitly joins the ticket.
 
 Closing the search cancels its ticket; leaving a party cancels the whole ticket.
-Every member must stay connected and polling. If a ready check fails, accepted
+Every member must stay connected and searching: the provider keeps their place.
+The service tells it when the ticket changed, and while it can't (an older
+PurrServices package, or a blocked WebSocket) the provider asks once per
+**Poll Interval**. If a ready check fails, accepted
 parties may return to the queue without losing their wait age. Decliners and
 nonresponders get the service's cooldown. The provider handles session changes,
 late create responses, transient failures, and Retry-After backoff.

@@ -49,6 +49,32 @@ namespace PurrNet.Lobby.PurrServices.Tests
             return ReleaseRegistration(source.Task, registration);
         }
 
+        /// <summary>What the service would say about the ticket. Null, the default, is a service that can't say.</summary>
+        public ControlledWatch watch;
+        protected override ITicketWatch WatchTicket(IMatchmakingClient watched, string ticketId)
+        {
+            if (watch != null) watch.ticketId = ticketId;
+            return watch;
+        }
+
+        public sealed class ControlledWatch : ITicketWatch
+        {
+            public string ticketId;
+            public int waits;
+            public bool disposed;
+            TaskCompletionSource<bool> _waiting;
+
+            public Task WaitForChangeAsync(TimeSpan pollInterval, CancellationToken cancellationToken)
+            {
+                waits++;
+                var source = _waiting = new TaskCompletionSource<bool>();
+                return ReleaseRegistration(source.Task, cancellationToken.Register(() => source.TrySetCanceled()));
+            }
+
+            public void Change() => _waiting.SetResult(true);
+            public void Dispose() => disposed = true;
+        }
+
         static async Task ReleaseRegistration(Task task, CancellationTokenRegistration registration)
         {
             try { await task; }
@@ -572,6 +598,50 @@ namespace PurrNet.Lobby.PurrServices.Tests
             _client.readTicket = null;
             _provider.Advance(); yield return Until(() => _provider.delays.Count == 2);
             Assert.AreEqual(2, _client.ticketReads); Assert.IsEmpty(_found);
+        }
+
+        [UnityTest]
+        public IEnumerator AWatchedTicketIsReadWhenTheServiceSaysItChangedAndTheWatchEndsWithTheSearch()
+        {
+            var watch = _provider.watch = new ControlledServiceMatchmaker.ControlledWatch();
+            var start = _provider.StartMatchmaking(Request());
+            yield return Await(start); yield return Until(() => watch.waits == 1);
+            Assert.AreEqual("ticket-one", watch.ticketId);
+            Assert.AreEqual(1, _client.ticketReads);
+            Assert.IsEmpty(_provider.delays, "Nothing is polled on a clock while the service says when to read");
+
+            _client.remote = Ticket("ticket-one", "matched", "match-one");
+            watch.Change(); yield return Until(() => watch.waits == 2);
+            Assert.AreEqual(2, _client.ticketReads); Assert.AreEqual(1, _checks.Count);
+            Assert.IsFalse(watch.disposed);
+
+            _client.match = Match("match-one", "active");
+            watch.Change(); yield return Until(() => _found.Count == 1);
+            yield return Until(() => watch.disposed);
+        }
+
+        [UnityTest]
+        public IEnumerator CancellingASearchEndsItsWatch()
+        {
+            var watch = _provider.watch = new ControlledServiceMatchmaker.ControlledWatch();
+            var start = _provider.StartMatchmaking(Request());
+            yield return Await(start); yield return Until(() => watch.waits == 1);
+            yield return Await(_provider.CancelMatchmaking(start.Result.ticket));
+            yield return Until(() => watch.disposed);
+            Assert.AreEqual(1, _client.ticketReads);
+        }
+
+        [UnityTest]
+        public IEnumerator AMatchThatEndedIsFollowedOnTheClockUntilTheTicketIsRequeued()
+        {
+            var watch = _provider.watch = new ControlledServiceMatchmaker.ControlledWatch();
+            _client.remote = Ticket("ticket-one", "matched", "match-one"); _client.match = Match("match-one", "expired");
+            var start = _provider.StartMatchmaking(Request());
+            yield return Await(start); yield return Until(() => _provider.delays.Count == 1);
+            Assert.AreEqual(0, watch.waits);
+            _client.remote = Ticket("ticket-one", "queued");
+            _provider.Advance(); yield return Until(() => watch.waits == 1);
+            Assert.AreEqual(1, _provider.delays.Count);
         }
 
         [UnityTest]
