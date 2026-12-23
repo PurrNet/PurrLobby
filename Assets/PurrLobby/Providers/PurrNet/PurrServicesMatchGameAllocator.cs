@@ -219,6 +219,11 @@ namespace PurrNet.Lobby.PurrNet
             return true;
         }
 
+#if PURR_SERVICES
+        public override string servicesUrl => global::PurrNet.Services.PurrServicesSettings.serverUrl;
+        public override string gameBuild => global::PurrNet.Services.PurrServicesSettings.lobbyCompatibility;
+#endif
+
         public override void ConfigureServerTransport(NetworkManager manager, ConnectionInfo connection)
         {
             base.ConfigureServerTransport(manager, connection);

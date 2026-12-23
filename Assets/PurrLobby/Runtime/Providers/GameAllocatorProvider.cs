@@ -120,6 +120,12 @@ namespace PurrNet.Lobby
         /// </summary>
         protected abstract bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost);
 
+        /// <summary>Where a server that is always on (<see cref="DedicatedGameServer"/>) waits for its games.</summary>
+        public virtual string servicesUrl => "https://purrnet.dev";
+
+        /// <summary>The build players must have to be sent to a server of this one. Null: any.</summary>
+        public virtual string gameBuild => null;
+
         /// <summary>
         /// Configures the transport for a game on a dedicated server, on the clients and on the server itself
         /// (which listens on the port). UDP; override it for a game whose servers use another transport.
