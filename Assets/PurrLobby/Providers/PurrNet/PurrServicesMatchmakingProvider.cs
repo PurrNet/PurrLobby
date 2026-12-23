@@ -55,6 +55,34 @@ namespace PurrNet.Lobby.PurrNet
         // Not Task.Delay: that never completes in a WebGL build, which would stop polling after the first request.
         protected virtual Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken) => PurrServicesMatchGameAllocator.DelayAsync(delay, cancellationToken);
 
+        /// <summary>Says when the ticket is worth reading again. Disposed when the search ends.</summary>
+        protected interface ITicketWatch : IDisposable
+        {
+            /// <summary>Ends when the ticket may have changed, or after the poll interval while the service can't say.</summary>
+            Task WaitForChangeAsync(TimeSpan pollInterval, CancellationToken cancellationToken);
+        }
+
+        /// <summary>The service's own word on the ticket, or null to read it once per poll interval.</summary>
+        protected virtual ITicketWatch WatchTicket(IMatchmakingClient client, string ticketId)
+        {
+#if PURR_SERVICES_TICKET_WATCH
+            var watch = (client as MatchmakingService)?.WatchTicket(ticketId);
+            if (watch != null) return new ServiceTicketWatch(watch);
+#endif
+            return null;
+        }
+
+#if PURR_SERVICES_TICKET_WATCH
+        private sealed class ServiceTicketWatch : ITicketWatch
+        {
+            private readonly MatchmakingTicketWatch _watch;
+            public ServiceTicketWatch(MatchmakingTicketWatch watch) => _watch = watch;
+            public Task WaitForChangeAsync(TimeSpan pollInterval, CancellationToken cancellationToken) =>
+                _watch.WaitForChangeAsync(pollInterval, cancellationToken);
+            public void Dispose() => _watch.Dispose();
+        }
+#endif
+
         public override Task Initialize()
         {
             UnsubscribeAuth();
@@ -269,8 +297,11 @@ namespace PurrNet.Lobby.PurrNet
             await Task.Yield();
             int failures = 0;
             int terminalWaits = 0;
+            ITicketWatch watch = null;
             try
             {
+                if (generation == _generation && !IsStale(ticket) && !cancellationToken.IsCancellationRequested)
+                    watch = WatchTicket(client, ticket.ticketId);
                 while (generation == _generation && !IsStale(ticket))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -346,7 +377,10 @@ namespace PurrNet.Lobby.PurrNet
                         }
                         return;
                     }
-                    await WaitAsync(TimeSpan.FromSeconds(Math.Max(3, _pollInterval)), cancellationToken);
+                    var interval = TimeSpan.FromSeconds(Math.Max(3, _pollInterval));
+                    // A match that ended is followed on the clock: the waits are counted to give up in time.
+                    if (watch != null && terminalWaits == 0) await watch.WaitForChangeAsync(interval, cancellationToken);
+                    else await WaitAsync(interval, cancellationToken);
                 }
             }
             catch (OperationCanceledException) { }
@@ -355,6 +389,7 @@ namespace PurrNet.Lobby.PurrNet
                 if (generation == _generation && !IsStale(ticket))
                     await EndFailed(client, ticket, "Matchmaking connection failed. Please try again.");
             }
+            finally { watch?.Dispose(); }
         }
 
         /// <summary>Why a search is over. A match that got no server says so: searching again may well find one.</summary>
