@@ -36,7 +36,7 @@ namespace PurrNet.Lobby
         /// <summary>Stands in for a game before there is one, to try the game's setup with.</summary>
         public DedicatedGameServer.Settings placeholder => new()
         {
-            serverKey = "none", reportUrl = "none/none", address = _ownAddress ?? "127.0.0.1", port = _port, listenPort = listenPort
+            serverKey = "none", reportUrl = $"none/{Guid.Empty}", address = _ownAddress ?? "127.0.0.1", port = _port, listenPort = listenPort
         };
 
         /// <summary>The game it was given, once it was.</summary>
