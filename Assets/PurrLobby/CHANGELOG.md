@@ -1,3 +1,10 @@
+# [1.3.0-beta.7](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.6...v1.3.0-beta.7) (2026-12-23)
+
+
+### Features
+
+* a matchmaking search follows its ticket at the service's word instead of polling ([08082e0](https://github.com/PurrNet/PurrLobby/commit/08082e053bde3bf2f9bd3e91b11aa75c0bd858fd))
+
 # [1.3.0-beta.6](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.5...v1.3.0-beta.6) (2026-12-21)
 
 
