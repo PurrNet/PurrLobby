@@ -166,6 +166,10 @@ environment variables and it runs as the server instead of showing the menu:
 | `PURR_SERVER_PORT` | UDP port players connect to |
 | `PURR_LISTEN_PORT` | only when the port inside the container differs |
 
+On Gameye and Edgegap, leave out `PURR_SERVER_ADDRESS` and `PURR_SERVER_PORT`: the
+provider tells the server its own address. Set `PURR_LISTEN_PORT` to the UDP port
+you opened there.
+
 It loads the allocator's game scene, says when players can join, and quits when
 the game is over, 60 seconds after the last player left, or after 5 minutes if
 nobody came.

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using PurrNet.Transports;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -19,6 +21,7 @@ namespace PurrNet.Lobby
     /// PURR_SERVER_KEY, PURR_REPORT_URL: the start call's <c>serverKey</c> and <c>reportUrl</c>.
     /// PURR_SERVER_ADDRESS, PURR_SERVER_PORT: where players reach this server.
     /// PURR_LISTEN_PORT: only when it listens on another port than that one (a container's inner port).
+    /// On Gameye and Edgegap set PURR_LISTEN_PORT alone: they tell the server its own address and port.
     /// </summary>
     public sealed class DedicatedGameServer : MonoBehaviour
     {
@@ -107,15 +110,63 @@ namespace PurrNet.Lobby
                 if (string.IsNullOrEmpty(key))
                     return null;
 
-                var port = Port(variable, "PURR_SERVER_PORT");
+                var providerAddress = FirstSet(variable, "GAMEYE_IP", "ARBITRIUM_PUBLIC_IP");
+                var port = providerAddress != null && string.IsNullOrWhiteSpace(variable("PURR_SERVER_PORT"))
+                    ? ProviderPort(variable, Port(variable, "PURR_LISTEN_PORT"))
+                    : Port(variable, "PURR_SERVER_PORT");
                 return new Settings
                 {
                     serverKey = key,
                     reportUrl = Required(variable, "PURR_REPORT_URL"),
-                    address = Required(variable, "PURR_SERVER_ADDRESS"),
+                    address = FirstSet(variable, "PURR_SERVER_ADDRESS") ?? providerAddress ?? Required(variable, "PURR_SERVER_ADDRESS"),
                     port = port,
                     listenPort = string.IsNullOrEmpty(variable("PURR_LISTEN_PORT")) ? port : Port(variable, "PURR_LISTEN_PORT")
                 };
+            }
+
+            /// <summary>
+            /// The port players reach, from what Gameye (GAMEYE_PORT_UDP_&lt;inner&gt;) or Edgegap
+            /// (ARBITRIUM_PORTS_MAPPING) tells every server it starts.
+            /// </summary>
+            private static int ProviderPort(Func<string, string> variable, int listenPort)
+            {
+                if (!string.IsNullOrWhiteSpace(variable($"GAMEYE_PORT_UDP_{listenPort}")))
+                    return Port(variable, $"GAMEYE_PORT_UDP_{listenPort}");
+
+                if (EdgegapPort(variable("ARBITRIUM_PORTS_MAPPING"), listenPort) is { } port)
+                    return port;
+
+                throw new InvalidOperationException($"The server provider opened no UDP port {listenPort} (PURR_LISTEN_PORT) for this server. Add it to the ports in the provider's settings, or set PURR_SERVER_PORT.");
+            }
+
+            private static int? EdgegapPort(string mapping, int listenPort)
+            {
+                if (string.IsNullOrWhiteSpace(mapping))
+                    return null;
+                try
+                {
+                    if (JObject.Parse(mapping)["ports"] is not JObject ports)
+                        return null;
+                    foreach (var entry in ports.Properties())
+                        if (entry.Value is JObject port && (int?)port["internal"] == listenPort
+                            && !string.Equals((string)port["protocol"], "TCP", StringComparison.OrdinalIgnoreCase)
+                            && (int?)port["external"] is > 0 and <= 65535 and var external)
+                            return external;
+                }
+                catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException)
+                {
+                    // Not what Edgegap sends: the caller says which port is missing.
+                }
+                return null;
+            }
+
+            /// <summary>The first of these that is set, or null.</summary>
+            private static string FirstSet(Func<string, string> variable, params string[] names)
+            {
+                foreach (var name in names)
+                    if (variable(name) is { } value && !string.IsNullOrWhiteSpace(value))
+                        return value.Trim();
+                return null;
             }
 
             public string RunningReport() =>
