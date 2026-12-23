@@ -154,9 +154,9 @@ your project. Players need nothing new: the lobby or the search waits for the
 server and everyone joins it. For matches, set the queue's hosting to dedicated
 server on the dashboard.
 
-The server is your normal game build, a Linux server build for example. Start it
-with these environment variables and it runs as the server instead of showing the
-menu:
+The server is your game, built for Unity's Dedicated Server platform. A normal
+Linux build crashes at startup on a machine without a display. Start it with these
+environment variables and it runs as the server instead of showing the menu:
 
 | Variable | Value |
 |----------|-------|
