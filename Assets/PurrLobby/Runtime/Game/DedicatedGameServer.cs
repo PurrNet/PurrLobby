@@ -10,9 +10,9 @@ using UnityEngine.Networking;
 namespace PurrNet.Lobby
 {
     /// <summary>
-    /// Makes a game build the dedicated server of a lobby's game or of a match. Nothing to place in a scene: start the
-    /// same build with the variables below and <see cref="LobbyManager"/> runs it as the server instead of showing the
-    /// menu. It loads the allocator's game scene, listens, says where players can join, and says so and quits once
+    /// Makes a game build the dedicated server of a lobby's game or of a match. Nothing to place in a scene: start a
+    /// Dedicated Server build of the game (a normal Linux one crashes without a display) with the variables below and
+    /// <see cref="LobbyManager"/> runs it as the server instead of showing the menu. It loads the allocator's game scene, listens, says where players can join, and says so and quits once
     /// everyone has left. It lets in only the players of its lobby or match; a competitive match's reports who won with
     /// <see cref="ReportResultAsync"/>.
     ///

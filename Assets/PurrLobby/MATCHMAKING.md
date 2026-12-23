@@ -179,7 +179,7 @@ unverified result authoritative.
 ## Dedicated games
 
 Where PurrNet has opened it for your project, PurrNet calls your cloud function
-for each match and your normal game build runs as its server, with nothing to
+for each match and a Dedicated Server build of your game runs as its server, with nothing to
 claim and no project secret: see **Dedicated Servers** in the repository's
 README. Such a queue needs no regions of its own; it then plays in the relay's.
 Otherwise you run the servers and they ask for matches, as follows.
