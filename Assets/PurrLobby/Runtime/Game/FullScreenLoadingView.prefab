@@ -86,9 +86,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 801220504579136719}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb72760b3a784ab0a7cb7240f37f860c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8cf557897cb2dd988fc7b3dbf2d5c591, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ColoredGraphic
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ColoredGraphic
   _graphic: {fileID: 3968453168279143391}
   _transitionDuration: 0.1
   _color:
@@ -105,9 +105,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 801220504579136719}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d2cdbdb91c4540f4aa3df099bf998c39, type: 3}
+  m_Script: {fileID: 11500000, guid: 7567784dec02608eb53d9bc0f5a0125b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.GraphicOpacity
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.GraphicOpacity
   _graphic: {fileID: 3968453168279143391}
   _opacity: 1
   _fillOnly: 0
@@ -169,9 +169,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3015884357461737037}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e9019e8485f71c44cb77ac3cf2487ff1, type: 3}
+  m_Script: {fileID: 11500000, guid: 0195107b3288843aba040bbfece94d1e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.RectangleGraphic
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.RectangleGraphic
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
@@ -180,7 +180,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  _shader: {fileID: 4800000, guid: 0758f85608bde4543a44ac4b9ba345e6, type: 3}
+  _shader: {fileID: 4800000, guid: 47fadef81991bcfb8f09529bd33cc011, type: 3}
   _texture: {fileID: 0}
   _graphicColor: {r: 0.15294118, g: 0.15294118, b: 0.15686275, a: 1}
   _gradientType: 0
@@ -266,9 +266,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3015884357461737037}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb72760b3a784ab0a7cb7240f37f860c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8cf557897cb2dd988fc7b3dbf2d5c591, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ColoredGraphic
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ColoredGraphic
   _graphic: {fileID: 1794717724393157785}
   _transitionDuration: 0.1
   _color:
@@ -303,9 +303,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3015884357461737037}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d83035f59de044fc97ddadad4a295e61, type: 3}
+  m_Script: {fileID: 11500000, guid: cbddc010b9ed338379ae0426abeda266, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ThemedGraphicTone
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ThemedGraphicTone
   _graphic: {fileID: 1794717724393157785}
   _slot: 0
   _color:
@@ -376,9 +376,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3913271242328436548}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 75246e303800a134a8906f32faa812e8, type: 3}
+  m_Script: {fileID: 11500000, guid: 0e743eced65d8db73b61e87821c54633, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.MaterialIconProcessor
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.MaterialIconProcessor
   _text: {fileID: 5251971370904884151}
 --- !u!114 &5251971370904884151
 MonoBehaviour:
@@ -481,9 +481,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3913271242328436548}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb72760b3a784ab0a7cb7240f37f860c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8cf557897cb2dd988fc7b3dbf2d5c591, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ColoredGraphic
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ColoredGraphic
   _graphic: {fileID: 5251971370904884151}
   _transitionDuration: 0.1
   _color:
@@ -743,9 +743,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 8447239461553062986}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 75246e303800a134a8906f32faa812e8, type: 3}
+  m_Script: {fileID: 11500000, guid: 0e743eced65d8db73b61e87821c54633, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.MaterialIconProcessor
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.MaterialIconProcessor
   _text: {fileID: 2496541952609992722}
 --- !u!114 &2496541952609992722
 MonoBehaviour:
@@ -848,7 +848,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8447239461553062986}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9b9961c5fbe351d4481d00b4df5ce1cb, type: 3}
+  m_Script: {fileID: 11500000, guid: 59a76d41d40e6cd79a46640658dccc43, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PurrNet.Lobby::PurrLobby.LoadingRotate
   _curve:
@@ -885,9 +885,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 8447239461553062986}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb72760b3a784ab0a7cb7240f37f860c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8cf557897cb2dd988fc7b3dbf2d5c591, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ColoredGraphic
+  m_EditorClassIdentifier: PurrNet.Lobby.UI::PurrNet.Lobby.UI.ColoredGraphic
   _graphic: {fileID: 2496541952609992722}
   _transitionDuration: 0.1
   _color:

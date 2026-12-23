@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Threading.Tasks;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 
 namespace PurrNet.Lobby

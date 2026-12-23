@@ -45,7 +45,7 @@ and each connection's team index from the authenticator's `TryGetTeam`.
 
 ## Set up the menu
 
-1. Install PurrServices **1.3.0-beta.1 or newer**, PurrNet, and PurrUI. This development
+1. Install PurrServices **1.3.0-beta.1 or newer** and PurrNet. This development
    checkout pins the matching PurrServices Git commit in its package manifest.
    To develop both repositories together, replace that dependency with
    `file:../../PurrServices/Assets/Tool` while they are sibling directories.
@@ -115,7 +115,7 @@ var request = new MatchmakingRequest
     partySize = 2,
     latencies = new Dictionary<string, int> { ["eu"] = measuredEuRtt }
 };
-// Open MatchmakingView with your existing PurrUI stack, then:
+// Open MatchmakingView with your menu's ViewStack, then:
 view.Setup(orchestrator, request);
 ```
 

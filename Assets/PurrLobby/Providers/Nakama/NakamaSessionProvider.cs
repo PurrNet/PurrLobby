@@ -1,5 +1,5 @@
 using System.Threading.Tasks;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEngine;
 #if NAKAMA
 using System;

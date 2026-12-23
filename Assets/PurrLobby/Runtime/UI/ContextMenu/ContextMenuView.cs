@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

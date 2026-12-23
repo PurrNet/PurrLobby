@@ -17,8 +17,7 @@ in depth.
 ## Requirements
 
 - Unity `2022.3` or newer.
-- [PurrNet](https://github.com/PurrNet/PurrNet) and
-  [PurrUI](https://github.com/PurrNet/PurrUI).
+- [PurrNet](https://github.com/PurrNet/PurrNet).
 - PurrServices when using the PurrNet Services lobby provider; version 1.3.0+
   for service matchmaking.
 - Optional provider packages:
@@ -34,8 +33,7 @@ packages for the backends you actually use.
 
 Install through the PurrNet package manager: open **Tools > PurrNet > PurrNet
 Packages** (`Ctrl+Shift+Alt+P`), find **PurrLobby** in the list, and install.
-PurrUI is listed as a dependency and is installed alongside it. The version
-dropdown lets you pick a release or dev build.
+The version dropdown lets you pick a release or dev build.
 
 The package page is at
 [purrnet.dev/packages/purrlobby](https://purrnet.dev/packages/purrlobby).
@@ -61,6 +59,13 @@ Two ways to keep your customizations:
 
 The second approach is worth doing up front if you expect to restyle the UI
 heavily, since it keeps your work fully separate from the package.
+
+**Coming from 1.x with your own lobby screens?** PurrLobby 2.0 brings its own UI
+parts instead of using PurrUI, so screens you made need moving. Commit first (there
+is no undo), then run **Tools > PurrNet > PurrLobby > Move Screens Off PurrUI...**
+on their folder. If your code stops compiling before you can open that menu, change
+`using PurrNet.UI;` to `using PurrNet.Lobby.UI;` in your lobby scripts and reference
+the assembly `PurrNet.Lobby.UI` instead of the PurrUI ones.
 
 ## What's Included
 

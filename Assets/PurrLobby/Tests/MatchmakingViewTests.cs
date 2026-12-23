@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using PurrNet.UI;
+using PurrNet.Lobby.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;

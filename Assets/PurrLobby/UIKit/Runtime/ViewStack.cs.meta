@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 10b9deccb601a8f2aa4083ab9b72f7ce
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - _parent: {instanceID: 0}
+  - _prefabs: {instanceID: 0}
+  - _colorPalette: {fileID: 11400000, guid: fdefa79a3f965fc39ee43e3d237d7cc0, type: 2}
+  - _pushOnStart: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
