@@ -1,5 +1,10 @@
 using System.Collections.Generic;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace PurrNet.Lobby.Tests
 {
@@ -61,6 +66,55 @@ namespace PurrNet.Lobby.Tests
             Assert.AreEqual("g1", host.game.matchId);
             Assert.AreEqual(7777, host.game.listenPort);
             Assert.AreEqual("{\"state\":\"running\",\"address\":\"203.0.113.9\",\"port\":30123}", host.game.RunningReport());
+        }
+
+        [Test]
+        public void TheAddressPurrNetSawIsNotSaidAsItsOwn()
+        {
+            var host = Read("PURR_HOST_KEY", "gak_1", "PURR_SERVER_PORT", "7777");
+            host.Hear("{\"type\":\"waiting\",\"address\":\"203.0.113.9\",\"port\":7777}");
+            Assert.AreEqual("{\"type\":\"ready\",\"port\":7777}", host.Ready(null), "its address may be another one when it connects again");
+        }
+
+        [Test]
+        public void WhatIsMissingInTheGameIsSaidBeforeAGameIsLostToIt()
+        {
+            var variables = new Dictionary<string, string>
+            {
+                ["PURR_HOST_KEY"] = "gak_1", ["PURR_SERVER_PORT"] = "47631", ["PURR_SERVICES_URL"] = "http://127.0.0.1:9"
+            };
+            var main = typeof(NetworkManager).GetProperty(nameof(NetworkManager.main));
+            var before = NetworkManager.main;
+            int frameRate = Application.targetFrameRate, vSync = QualitySettings.vSyncCount;
+            var gameObject = new GameObject("manager");
+            gameObject.SetActive(false);
+            var allocator = ScriptableObject.CreateInstance<UncheckedAllocator>();
+            try
+            {
+                foreach (var pair in variables) System.Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+                main!.SetValue(null, gameObject.AddComponent<NetworkManager>());
+                LogAssert.Expect(LogType.Exception, new Regex("does not check who joins"));
+                typeof(DedicatedGameServer).GetMethod("Run", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(gameObject.AddComponent<DedicatedGameServer>(), new object[] { allocator });
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                foreach (var pair in variables) System.Environment.SetEnvironmentVariable(pair.Key, null);
+                main!.SetValue(null, before);
+                Application.targetFrameRate = frameRate;
+                QualitySettings.vSyncCount = vSync;
+                Object.DestroyImmediate(allocator);
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        /// <summary>One that lets everybody in.</summary>
+        private sealed class UncheckedAllocator : GameAllocatorProvider
+        {
+            public override Task<GameStartResponse> AllocateGame(ILobby lobby) => throw new System.NotSupportedException();
+            public override Task LoadGame(ILobby lobby) => Task.CompletedTask;
+            protected override bool ConfigureTransport(NetworkManager manager, ConnectionInfo connection, bool asHost) => true;
         }
 
         [Test]

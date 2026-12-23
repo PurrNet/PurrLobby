@@ -290,11 +290,31 @@ namespace PurrNet.Lobby
             }
         }
 
+        /// <summary>The course of the one game a server runs: it opens, and ends once. PurrNet can end it before it opens.</summary>
+        internal sealed class Course
+        {
+            private bool _hasEnded;
+
+            public bool isOpen { get; private set; }
+
+            /// <summary>False when it has ended already.</summary>
+            public bool TryOpen() => isOpen = !_hasEnded;
+
+            /// <summary>True when that ended an open game.</summary>
+            public bool TryEnd()
+            {
+                bool wasOpen = isOpen;
+                _hasEnded = true;
+                isOpen = false;
+                return wasOpen;
+            }
+        }
+
         private Settings _settings;
         private EmptyClock _empty;
         private KnownPlayers _known;
         private NetworkManager _manager;
-        private bool _isOpen;
+        private readonly Course _course = new();
         private Task<bool> _result;
         private readonly CancellationTokenSource _lifetime = new();
 
@@ -379,10 +399,10 @@ namespace PurrNet.Lobby
                             foreach (var playerId in Kicked(text))
                                 Drop(playerId);
                         }
-                        // Refused: a wrong key, or a game that is over. Asking again changes nothing.
+                        // The game is over for PurrNet, which lets nobody else in. An always-on server may hear it only here.
                         if (socket.CloseStatus == (System.Net.WebSockets.WebSocketCloseStatus)4001)
                         {
-                            Debug.LogWarning($"[GameServer] PurrNet stopped telling this server about kicks: {socket.CloseStatusDescription}");
+                            OnEndedByPurrNet();
                             return;
                         }
                     }
@@ -462,16 +482,14 @@ namespace PurrNet.Lobby
                 {
                     // It may wait for days: hardly any work until there is a game.
                     host.CheckPort();
+                    TrySetup(allocator, host.placeholder);
                     QualitySettings.vSyncCount = 0;
                     Application.targetFrameRate = WaitingFrameRate;
                     _settings = await host.WaitForGame(allocator.gameBuild, OnEndedByPurrNet, _lifetime.Token);
                     Debug.Log($"[GameServer] Got game {_settings.gameId}.");
                 }
 
-                allocator.ConfigureServerTransport(_manager,
-                    new ConnectionInfo { serverAddress = _settings.address, serverPort = _settings.listenPort, isDedicatedServer = true });
-                if (!_manager.authenticator)
-                    throw new InvalidOperationException($"`{allocator.GetType().Name}` does not check who joins, so anyone who knows this server's address could. Use the PurrTransport Game Allocator or the Matchmaking Game Allocator, with PurrServices 1.4 or newer.");
+                Setup(allocator);
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = _manager.tickRate;
                 _manager.StartServer();
@@ -491,8 +509,13 @@ namespace PurrNet.Lobby
                 _empty = new EmptyClock(FirstPlayerWait, EmptyWait);
                 _empty.EndAfter(answer, Time.realtimeSinceStartup);
                 _known = new KnownPlayers(answer);
-                _isOpen = true;
-                _ = HearKicks(_settings.kicksUrl, _lifetime.Token);
+                if (_course.TryOpen())
+                    _ = HearKicks(_settings.kicksUrl, _lifetime.Token);
+                else
+                {
+                    Debug.Log("[GameServer] PurrNet ended the game while it was opening.");
+                    await End(0);
+                }
             }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
             {
@@ -505,19 +528,36 @@ namespace PurrNet.Lobby
             }
         }
 
-        /// <summary>The lobby's host stopped the game, or its time is up. One still starting hears it in answer to its report.</summary>
+        /// <summary>Points the game at this server's port, and has it check who joins.</summary>
+        private void Setup(GameAllocatorProvider allocator)
+        {
+            allocator.ConfigureServerTransport(_manager,
+                new ConnectionInfo { serverAddress = _settings.address, serverPort = _settings.listenPort, isDedicatedServer = true });
+            if (!_manager.authenticator)
+                throw new InvalidOperationException($"`{allocator.GetType().Name}` does not check who joins, so anyone who knows this server's address could. Use the PurrTransport Game Allocator or the Matchmaking Game Allocator, with PurrServices 1.4 or newer.");
+        }
+
+        /// <summary>Throws what would go wrong with a game, before one is lost to it.</summary>
+        private void TrySetup(GameAllocatorProvider allocator, Settings placeholder)
+        {
+            _settings = placeholder;
+            try { Setup(allocator); }
+            // There is no game yet: nothing to report, and no game to name.
+            finally { _settings = null; }
+        }
+
+        /// <summary>The lobby's host stopped the game, or its time is up. One still opening ends as soon as it is open.</summary>
         private void OnEndedByPurrNet()
         {
-            if (!_isOpen)
+            if (!_course.TryEnd())
                 return;
-            _isOpen = false;
             Debug.Log("[GameServer] PurrNet ended the game.");
             _ = End(0);
         }
 
         private void Update()
         {
-            if (!_isOpen)
+            if (!_course.isOpen)
                 return;
 
             // The session stops the server when the game is over; otherwise it ends once nobody is left in it.
@@ -525,7 +565,7 @@ namespace PurrNet.Lobby
             if (!isOver && !_empty.IsOver(PeopleCount(), Time.realtimeSinceStartup))
                 return;
 
-            _isOpen = false;
+            _course.TryEnd();
             Debug.Log(isOver ? "[GameServer] The game is over." : "[GameServer] Nobody is here any more, or its time is up.");
             _ = End(0);
         }

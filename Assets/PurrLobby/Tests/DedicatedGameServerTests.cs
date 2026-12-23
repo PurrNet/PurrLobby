@@ -17,6 +17,22 @@ namespace PurrNet.Lobby.Tests
         public void AnOrdinaryGameIsNotAServer() => Assert.IsNull(Read());
 
         [Test]
+        public void AGameThatPurrNetEndedWhileItWasOpeningDoesNotGoOn()
+        {
+            var ended = new DedicatedGameServer.Course();
+            Assert.IsFalse(ended.TryEnd(), "it is not open yet, so there is nothing to end");
+            Assert.IsFalse(ended.TryOpen(), "it heard that before");
+            Assert.IsFalse(ended.isOpen);
+
+            var played = new DedicatedGameServer.Course();
+            Assert.IsTrue(played.TryOpen());
+            Assert.IsTrue(played.isOpen);
+            Assert.IsTrue(played.TryEnd());
+            Assert.IsFalse(played.isOpen);
+            Assert.IsFalse(played.TryEnd(), "it ends once");
+        }
+
+        [Test]
         public void TheStartVariablesMakeItAServer()
         {
             var settings = Read("PURR_SERVER_KEY", "gsk_1", "PURR_REPORT_URL", "https://example.com/g1",

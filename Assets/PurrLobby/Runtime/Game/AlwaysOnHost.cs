@@ -27,8 +27,17 @@ namespace PurrNet.Lobby
         public string socketUrl;
         public int listenPort;
         private int _port;
+        /// <summary>The address it was told to say, or null.</summary>
+        private string _ownAddress;
+        /// <summary>Where PurrNet sends players: its own, or the one PurrNet saw it connect from.</summary>
         private string _address;
         private string _region;
+
+        /// <summary>Stands in for a game before there is one, to try the game's setup with.</summary>
+        public DedicatedGameServer.Settings placeholder => new()
+        {
+            serverKey = "none", reportUrl = "none/none", address = _ownAddress ?? "127.0.0.1", port = _port, listenPort = listenPort
+        };
 
         /// <summary>The game it was given, once it was.</summary>
         public DedicatedGameServer.Settings game { get; private set; }
@@ -50,7 +59,7 @@ namespace PurrNet.Lobby
                 socketUrl = "ws" + url.TrimEnd('/')["http".Length..] + "/ws/always-on-servers",
                 listenPort = string.IsNullOrWhiteSpace(variable("PURR_LISTEN_PORT")) ? port : Port(variable, "PURR_LISTEN_PORT"),
                 _port = port,
-                _address = Optional(variable, "PURR_SERVER_ADDRESS"),
+                _ownAddress = Optional(variable, "PURR_SERVER_ADDRESS"),
                 _region = Optional(variable, "PURR_SERVER_REGION")
             };
         }
@@ -84,7 +93,7 @@ namespace PurrNet.Lobby
         public string Ready(string build)
         {
             var ready = new JObject { ["type"] = "ready", ["port"] = _port };
-            if (_address != null) ready["address"] = _address;
+            if (_ownAddress != null) ready["address"] = _ownAddress;
             if (_region != null) ready["region"] = _region;
             if (!string.IsNullOrEmpty(build)) ready["compatibility"] = build;
             return ready.ToString(Formatting.None);
@@ -105,7 +114,7 @@ namespace PurrNet.Lobby
                     return News.Welcome;
                 case "waiting":
                     // Players are sent there, so it is the address to report.
-                    _address = Text(read, "address") ?? _address;
+                    _address = Text(read, "address") ?? _ownAddress;
                     return News.Waiting;
                 case "game" when Text(read, "serverKey") is { } serverKey && Text(read, "reportUrl") is { } reportUrl:
                     game = new DedicatedGameServer.Settings
