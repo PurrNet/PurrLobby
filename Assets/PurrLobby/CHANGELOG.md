@@ -1,3 +1,10 @@
+# [2.0.0-beta.3](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.2...v2.0.0-beta.3) (2026-12-23)
+
+
+### Features
+
+* a dedicated server on Gameye or Edgegap reads its own address ([c8922da](https://github.com/PurrNet/PurrLobby/commit/c8922da4e48e6187220ba40195ae67a50edfb8c1))
+
 # [2.0.0-beta.2](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.1...v2.0.0-beta.2) (2026-12-23)
 
 
