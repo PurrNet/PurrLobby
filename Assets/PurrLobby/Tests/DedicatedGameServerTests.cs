@@ -119,6 +119,55 @@ namespace PurrNet.Lobby.Tests
             StringAssert.Contains(port, error.Message);
         }
 
+        const string EdgegapPorts = "{\"ports\":{\"web\":{\"name\":\"web\",\"internal\":8080,\"external\":31000,\"protocol\":\"TCP\"},"
+            + "\"gameport\":{\"name\":\"gameport\",\"internal\":7777,\"external\":31504,\"protocol\":\"UDP\"}}}";
+
+        [Test]
+        public void OnGameyeItReadsItsOwnAddress()
+        {
+            var settings = Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_LISTEN_PORT", "7777",
+                "GAMEYE_IP", "203.0.113.42", "GAMEYE_PORT_UDP_7777", "25159");
+            Assert.AreEqual("{\"state\":\"running\",\"address\":\"203.0.113.42\",\"port\":25159}", settings.RunningReport());
+            Assert.AreEqual(7777, settings.listenPort);
+        }
+
+        [Test]
+        public void OnEdgegapItReadsItsOwnAddress()
+        {
+            var settings = Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_LISTEN_PORT", "7777",
+                "ARBITRIUM_PUBLIC_IP", "203.0.113.43", "ARBITRIUM_PORTS_MAPPING", EdgegapPorts);
+            Assert.AreEqual("{\"state\":\"running\",\"address\":\"203.0.113.43\",\"port\":31504}", settings.RunningReport());
+            Assert.AreEqual(7777, settings.listenPort);
+        }
+
+        [Test]
+        public void AnAddressYouSetWinsOverTheProviders()
+        {
+            var settings = Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_LISTEN_PORT", "7777",
+                "PURR_SERVER_ADDRESS", "play.example.com", "PURR_SERVER_PORT", "443",
+                "GAMEYE_IP", "203.0.113.42", "GAMEYE_PORT_UDP_7777", "25159");
+            Assert.AreEqual("{\"state\":\"running\",\"address\":\"play.example.com\",\"port\":443}", settings.RunningReport());
+        }
+
+        [TestCase("GAMEYE_IP", "GAMEYE_PORT_UDP_7777", "25159")]
+        [TestCase("ARBITRIUM_PUBLIC_IP", "ARBITRIUM_PORTS_MAPPING", EdgegapPorts)]
+        public void OnAProviderItAsksForThePortItListensOn(string ipVariable, string portVariable, string ports)
+        {
+            var error = Assert.Throws<System.InvalidOperationException>(() =>
+                Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", ipVariable, "203.0.113.42", portVariable, ports));
+            StringAssert.Contains("PURR_LISTEN_PORT", error.Message);
+        }
+
+        [TestCase("GAMEYE_IP", "GAMEYE_PORT_UDP_7777", "25159")]
+        [TestCase("ARBITRIUM_PUBLIC_IP", "ARBITRIUM_PORTS_MAPPING", EdgegapPorts)]
+        [TestCase("ARBITRIUM_PUBLIC_IP", "ARBITRIUM_PORTS_MAPPING", "not json")]
+        public void APortTheProviderDoesNotOpenIsNamed(string ipVariable, string portVariable, string ports)
+        {
+            var error = Assert.Throws<System.InvalidOperationException>(() =>
+                Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", "u", "PURR_LISTEN_PORT", "5000", ipVariable, "203.0.113.42", portVariable, ports));
+            StringAssert.Contains("UDP port 5000", error.Message);
+        }
+
         [Test]
         public void ItEndsOnceEveryoneLeftAndNotBefore()
         {
