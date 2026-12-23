@@ -33,6 +33,16 @@ namespace PurrNet.Lobby.Tests
         }
 
         [Test]
+        public void OnlyAGameThatIsStartingOrRunningIsLive()
+        {
+            Assert.AreEqual("g1", PurrNetLobby.LiveGameId(Starting));
+            Assert.AreEqual("g1", PurrNetLobby.LiveGameId(Running()));
+            Assert.IsNull(PurrNetLobby.LiveGameId(new LobbyGame { id = "g1", state = "stopped" }));
+            Assert.IsNull(PurrNetLobby.LiveGameId(new LobbyGame { id = "g1", state = "failed" }));
+            Assert.IsNull(PurrNetLobby.LiveGameId(null), "no game was started in this lobby");
+        }
+
+        [Test]
         public void TheAddressReachesTheOtherPlayersThroughTheLobby()
         {
             var sent = PurrNetLobby.ToGameStart(new StartGameResult { success = true, game = Running() }).connection;

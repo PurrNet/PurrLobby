@@ -59,6 +59,7 @@ namespace PurrNet.Lobby
         private float _allReadyTimer;
         private bool _wasAllReady;
         private bool _gameStarted;
+        private string _enteredGameId;
         private bool _closingLobby;
         private string _localPlayerId;
 
@@ -83,6 +84,7 @@ namespace PurrNet.Lobby
             _readyStateInitialized = false;
             _lobbyEventsUnsubscribed = false;
             _gameStarted = false;
+            _enteredGameId = null;
             _wasAllReady = false;
             _closingLobby = false;
             _localPlayerId = lobby?.localPlayer?.id;
@@ -170,6 +172,16 @@ namespace PurrNet.Lobby
             if (_gameStarted)
                 return;
 
+            // The service started a game with the lobby, or the owner who started it left before it was up. Once per
+            // game: one that could not be entered is left to the players, who can still ready up.
+            if (_lobby is IGameStartingLobby { liveGameId: { } gameId } && gameId != _enteredGameId)
+            {
+                _enteredGameId = gameId;
+                SetStatus(LOBBY_STATUS_STRING, _lobbyStatus, "STARTING GAME");
+                EnterGame();
+                return;
+            }
+
             bool allReady = _lobby.players.Count > 0;
 
             foreach (var player in _lobby.players)
@@ -194,13 +206,8 @@ namespace PurrNet.Lobby
 
                 if (_allReadyTimer < 0)
                 {
-                    _gameStarted = true;
                     _allReadyTimer = 0f;
-
-                    _lobbyStatusDetails.text = $"LOADING ...";
-                    _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
-
-                    StartGame();
+                    EnterGame();
                     return;
                 }
 
@@ -221,6 +228,19 @@ namespace PurrNet.Lobby
                 _lobby.lobbyData.SetData(LOBBY_STATUS_STRING, _lobbyStatus.text);
                 _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
             }
+        }
+
+        private void SetStatus(string key, TMP_Text label, string text)
+        {
+            label.text = text;
+            _lobby.lobbyData.SetData(key, text);
+        }
+
+        private void EnterGame()
+        {
+            _gameStarted = true;
+            SetStatus(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails, "LOADING ...");
+            StartGame();
         }
 
         private void StartGame()
@@ -285,6 +305,13 @@ namespace PurrNet.Lobby
         private void ResetStartState()
         {
             ResetStatusLabels();
+            if (_lobby is { isOwner: true })
+            {
+                // The others read these: without them they keep seeing a game that is loading.
+                _lobby.lobbyData.SetData(LOBBY_STATUS_STRING, _lobbyStatus.text);
+                _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
+            }
+
             _wasAllReady = false;
             _gameStarted = false;
             _allReadyTimer = _timeToStartGame;

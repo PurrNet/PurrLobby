@@ -9,5 +9,11 @@ namespace PurrNet.Lobby
     public interface IGameStartingLobby
     {
         Task<GameStartResponse> StartGame();
+
+        /// <summary>
+        /// The lobby's game that is starting or running, or null. The service can start one with the lobby, before
+        /// anyone is ready: the lobby screen then takes its owner straight into it.
+        /// </summary>
+        string liveGameId => null;
     }
 }
