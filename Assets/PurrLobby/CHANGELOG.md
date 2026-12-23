@@ -1,3 +1,15 @@
+# [2.0.0-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.7...v2.0.0-beta.1) (2026-12-23)
+
+
+* feat!: PurrLobby no longer needs PurrUI ([99c69b2](https://github.com/PurrNet/PurrLobby/commit/99c69b2220dce85edcda2e739a6df33677fe8c82))
+
+
+### BREAKING CHANGES
+
+* lobby screens a project built on PurrUI must be moved with
+Tools > PurrNet > PurrLobby > Move Screens Off PurrUI, and code using
+PurrNet.UI for the lobby must use PurrNet.Lobby.UI.
+
 # [1.3.0-beta.7](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.6...v1.3.0-beta.7) (2026-12-23)
 
 
