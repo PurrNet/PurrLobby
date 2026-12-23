@@ -171,6 +171,10 @@ namespace PurrNet.Lobby.PurrNet
         private LobbyGame _game;
         private GameWait _gameWait;
 
+        public string liveGameId => LiveGameId(_game);
+
+        internal static string LiveGameId(LobbyGame game) => game?.state is "starting" or "running" ? game.id : null;
+
         public async Task<GameStartResponse> StartGame()
         {
             var result = await _service.StartGameAsync(id);
