@@ -1,3 +1,10 @@
+# [2.0.0-beta.2](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.1...v2.0.0-beta.2) (2026-12-23)
+
+
+### Features
+
+* the lobby's owner goes straight into a game the service started ([76528ff](https://github.com/PurrNet/PurrLobby/commit/76528ff48aac8bd3c087dd4648443d315f389a11))
+
 # [2.0.0-beta.1](https://github.com/PurrNet/PurrLobby/compare/v1.3.0-beta.7...v2.0.0-beta.1) (2026-12-23)
 
 
