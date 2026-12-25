@@ -1,3 +1,16 @@
+# [2.0.0-beta.4](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.3...v2.0.0-beta.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* an always-on server hears every end of its game, and finds setup mistakes before it takes one ([0b2d32f](https://github.com/PurrNet/PurrLobby/commit/0b2d32f2892593b2bc75822bf643919d9e41510c))
+* an always-on server's setup check uses a game id the player check accepts ([652dae2](https://github.com/PurrNet/PurrLobby/commit/652dae22457c2c9cf3eba651520386eae25add61))
+
+
+### Features
+
+* a dedicated server can stay on and wait for its next game ([506f0c9](https://github.com/PurrNet/PurrLobby/commit/506f0c9efe4eb009d20126209c55550c0368affe))
+
 # [2.0.0-beta.3](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.2...v2.0.0-beta.3) (2026-12-23)
 
 
