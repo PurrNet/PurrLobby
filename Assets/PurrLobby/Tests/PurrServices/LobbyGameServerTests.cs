@@ -134,6 +134,37 @@ namespace PurrNet.Lobby.Tests
 
         [TestCase(typeof(PurrTransportGameAllocator))]
         [TestCase(typeof(PurrServicesMatchGameAllocator))]
+        public void AServerThatWaitsForItsGameCanTryItsSetupBefore(System.Type type)
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var host = typeof(DedicatedGameServer).Assembly.GetType("PurrNet.Lobby.AlwaysOnHost")!;
+            System.Func<string, string> variables = name => name switch { "PURR_HOST_KEY" => "gak_1", "PURR_SERVER_PORT" => "7777", _ => null };
+            var placeholder = host.GetProperty("placeholder", any)!.GetValue(
+                host.GetMethod("Read", any)!.Invoke(null, new object[] { variables, "https://purrnet.dev" }));
+
+            var gameObject = new GameObject("manager");
+            gameObject.SetActive(false);
+            var manager = gameObject.AddComponent<NetworkManager>();
+            var server = gameObject.AddComponent<DedicatedGameServer>();
+            var allocator = (GameAllocatorProvider)ScriptableObject.CreateInstance(type);
+            try
+            {
+                RunAs(server, null);
+                typeof(DedicatedGameServer).GetField("_manager", any)!.SetValue(server, manager);
+                typeof(DedicatedGameServer).GetMethod("TrySetup", any)!.Invoke(server, new[] { allocator, placeholder });
+                Assert.IsInstanceOf<PurrServicesMatchAuthenticator>(manager.authenticator);
+                Assert.IsNull(server.gameId, "it has no game yet");
+            }
+            finally
+            {
+                RunAs(null, null);
+                Object.DestroyImmediate(allocator);
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [TestCase(typeof(PurrTransportGameAllocator))]
+        [TestCase(typeof(PurrServicesMatchGameAllocator))]
         public void EveryAllocatorPointsTheGameAtTheServer(System.Type type)
         {
             var gameObject = new GameObject("manager");
