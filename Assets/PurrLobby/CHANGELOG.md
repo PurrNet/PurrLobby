@@ -1,3 +1,10 @@
+# [2.0.0-beta.5](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.4...v2.0.0-beta.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* a match whose server is killed no longer stays active ([f88d6b2](https://github.com/PurrNet/PurrLobby/commit/f88d6b2d0bb8865855e1eaa47b3c75dc6b1d67ef))
+
 # [2.0.0-beta.4](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.3...v2.0.0-beta.4) (2026-12-25)
 
 
