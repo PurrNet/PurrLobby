@@ -85,15 +85,13 @@ namespace PurrNet.Lobby
             public string ActionUrl(string action) => $"{path}/{action}";
 
             /// <summary>
-            /// The socket a lobby's server hears its lobby's kicks on, next to its report address; null for a match,
-            /// whose players nobody kicks.
+            /// The socket this server keeps open while its game runs, next to its report address. It shows PurrNet that
+            /// the server is still there, and a lobby's server hears its lobby's kicks on it.
             /// </summary>
-            public string kicksUrl
+            public string socketUrl
             {
                 get
                 {
-                    if (matchId != null)
-                        return null;
                     const string api = "/api/game-servers/";
                     int at = path.IndexOf(api, StringComparison.Ordinal);
                     if (at < 0)
@@ -370,10 +368,11 @@ namespace PurrNet.Lobby
         }
 
         /// <summary>
+        /// Keeps the socket open that shows PurrNet this server is still there: gone for 2 minutes, its game is over.
         /// A player the lobby's host kicks leaves the game too: PurrNet pushes each kick on this socket, and on every
         /// (re)connection everyone kicked meanwhile. Nobody polls. Lost, it connects again, waiting longer each time.
         /// </summary>
-        private async Task HearKicks(string url, CancellationToken lifetime)
+        private async Task KeepSocket(string url, CancellationToken lifetime)
         {
             if (url == null)
                 return;
@@ -412,7 +411,7 @@ namespace PurrNet.Lobby
                     }
                     catch (Exception e)
                     {
-                        Debug.LogWarning($"[GameServer] Lost the socket PurrNet tells kicks on ({e.Message}); connecting again in {wait:0} s.");
+                        Debug.LogWarning($"[GameServer] Lost the socket to PurrNet ({e.Message}); connecting again in {wait:0} s.");
                     }
                 }
                 try { await Task.Delay(TimeSpan.FromSeconds(wait), lifetime); }
@@ -510,7 +509,7 @@ namespace PurrNet.Lobby
                 _empty.EndAfter(answer, Time.realtimeSinceStartup);
                 _known = new KnownPlayers(answer);
                 if (_course.TryOpen())
-                    _ = HearKicks(_settings.kicksUrl, _lifetime.Token);
+                    _ = KeepSocket(_settings.socketUrl, _lifetime.Token);
                 else
                 {
                     Debug.Log("[GameServer] PurrNet ended the game while it was opening.");
