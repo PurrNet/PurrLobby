@@ -78,13 +78,14 @@ namespace PurrNet.Lobby.Tests
         }
 
         [Test]
-        public void ALobbysServerHearsKicksOnItsOwnSocketAndAMatchsHasNone()
+        public void EveryServerHasASocketThatShowsPurrNetItIsThere()
         {
             static DedicatedGameServer.Settings At(string url) =>
                 Read("PURR_SERVER_KEY", "k", "PURR_REPORT_URL", url, "PURR_SERVER_ADDRESS", "a", "PURR_SERVER_PORT", "7777");
-            Assert.AreEqual("wss://example.com/ws/game-servers/g1", At("https://example.com/api/game-servers/g1").kicksUrl);
-            Assert.AreEqual("ws://127.0.0.1:5173/ws/game-servers/g1", At("http://127.0.0.1:5173/api/game-servers/g1").kicksUrl);
-            Assert.IsNull(At("https://example.com/api/game-servers/g1?match=g1").kicksUrl, "nobody is kicked from a match");
+            Assert.AreEqual("wss://example.com/ws/game-servers/g1", At("https://example.com/api/game-servers/g1").socketUrl);
+            Assert.AreEqual("ws://127.0.0.1:5173/ws/game-servers/g1", At("http://127.0.0.1:5173/api/game-servers/g1").socketUrl);
+            Assert.AreEqual("wss://example.com/ws/game-servers/g1", At("https://example.com/api/game-servers/g1?match=g1").socketUrl,
+                "a match's server too, or one that is killed leaves its match active");
         }
 
         [Test]
