@@ -1,3 +1,10 @@
+# [2.0.0-beta.6](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.5...v2.0.0-beta.6) (2026-12-28)
+
+
+### Bug Fixes
+
+* trigger release ([7eb38aa](https://github.com/PurrNet/PurrLobby/commit/7eb38aa0d4b7521342fb2fdc84ea2c3388872a52))
+
 # [2.0.0-beta.5](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.4...v2.0.0-beta.5) (2026-12-26)
 
 
