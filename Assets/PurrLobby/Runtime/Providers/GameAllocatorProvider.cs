@@ -180,11 +180,15 @@ namespace PurrNet.Lobby
                 NetworkManager.EnableFlags();
                 throw new InvalidOperationException($"Loading scene `{gameScene}` failed.");
             }
-
+            
             var tcs = new TaskCompletionSource<bool>();
             asyncOp.completed += _ =>
             {
-                var loadedScene = SceneManager.GetActiveScene();
+                var gameSceneHandle = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
+                var loadedScene = (mode == LoadSceneMode.Additive) ? gameSceneHandle : SceneManager.GetActiveScene();
+                if (mode == LoadSceneMode.Additive && loadedScene.IsValid())
+                    SceneManager.SetActiveScene(loadedScene);
+                
                 AdoptGameScene(loadedScene);
                 GameSession.EnsureInScene(loadedScene);
                 StartFlagsScope.Release();
