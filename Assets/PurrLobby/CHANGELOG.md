@@ -1,3 +1,10 @@
+# [2.0.0-beta.7](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.6...v2.0.0-beta.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ca90d25:** LoadGameScene now sets the latest added scene as active for Additive mode ([7f28f7a](https://github.com/PurrNet/PurrLobby/commit/7f28f7a5086db9b40ed7c1cc6ce9e22010eeb375))
+
 # [2.0.0-beta.6](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.5...v2.0.0-beta.6) (2026-12-28)
 
 
