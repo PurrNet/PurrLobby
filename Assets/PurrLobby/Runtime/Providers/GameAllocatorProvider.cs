@@ -153,7 +153,7 @@ namespace PurrNet.Lobby
         /// Loads the game scene and captures the menu scene to return to. Concrete allocators call this
         /// from their <see cref="LoadGame(ILobby)"/> instead of loading the scene themselves.
         /// </summary>
-        protected Task LoadGameScene(string gameScene)
+        protected Task LoadGameScene(string gameScene , LoadSceneMode mode = LoadSceneMode.Single)
         {
             if (string.IsNullOrEmpty(gameScene))
                 throw new Exception($"Game scene is not set. Please set the game scene in the inspector of `{name}`.");
@@ -169,7 +169,7 @@ namespace PurrNet.Lobby
             NetworkManager.DisableFlags();
 
             AsyncOperation asyncOp;
-            try { asyncOp = SceneManager.LoadSceneAsync(gameScene); }
+            try { asyncOp = SceneManager.LoadSceneAsync(gameScene , mode); }
             catch
             {
                 NetworkManager.EnableFlags();
