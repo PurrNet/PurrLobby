@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Reflection;
 #endif
 using PurrNet.Logging;
+using PurrNet.Packing;
 using PurrNet.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,6 +18,13 @@ using SceneKey = System.Int32;
 
 namespace PurrNet.Lobby
 {
+    /// <summary>Server to clients: the matchmaking team a player is on.</summary>
+    public struct PlayerTeam : IPackedAuto
+    {
+        public PlayerID player;
+        public int team;
+    }
+
     /// <summary>
     /// Owns the return-to-menu flow for the game scene: voluntary leave,
     /// server-driven game over, and reconnect-then-give-up on an unexpected
@@ -128,6 +136,17 @@ namespace PurrNet.Lobby
             return lobbyPlayer != null && _lobbyPlayers != null && _lobbyPlayers.TryGetPlayerID(lobbyPlayer.id, out player);
         }
 
+        /// <summary>
+        /// On the server and every client: the matchmaking team a player is on, as verified by the matchmaking
+        /// service. Teams count from 0. False without a match, and on a client until <see cref="onTeamAssigned"/>,
+        /// which comes just after the player joins.
+        /// </summary>
+        public bool TryGetTeam(PlayerID player, out int team) =>
+            _teams.TryGetValue(player, out team) || TryGetVerifiedTeam(player, out team);
+
+        /// <summary>On the server and every client: a player's matchmaking team is known.</summary>
+        public event Action<PlayerID, int> onTeamAssigned;
+
         /// <summary>On the game server: a game connection was bound to its lobby player.</summary>
         public event Action<PlayerID, IPlayer> onLobbyPlayerBound;
 
@@ -143,6 +162,7 @@ namespace PurrNet.Lobby
         private NetworkManager _manager;
         private ILobby _observedLobby;
         private LobbyPlayerBindings _lobbyPlayers;
+        private readonly Dictionary<PlayerID, int> _teams = new();
         private string _gameHostId;
         private bool _exiting;
         private bool _isPlayerSession;
@@ -193,6 +213,7 @@ namespace PurrNet.Lobby
                 _manager.onLocalPlayerReceivedID += OnLocalGamePlayerReceivedID;
                 _manager.Subscribe<LobbyPlayerChallenge>(OnLobbyPlayerChallenge, false);
                 _manager.Subscribe<LobbyPlayerClaim>(OnLobbyPlayerClaim, true);
+                _manager.Subscribe<PlayerTeam>(OnPlayerTeam, false);
                 SuppressSceneCleanup();
             }
 
@@ -223,6 +244,7 @@ namespace PurrNet.Lobby
                 _manager.onLocalPlayerReceivedID -= OnLocalGamePlayerReceivedID;
                 _manager.Unsubscribe<LobbyPlayerChallenge>(OnLobbyPlayerChallenge, false);
                 _manager.Unsubscribe<LobbyPlayerClaim>(OnLobbyPlayerClaim, true);
+                _manager.Unsubscribe<PlayerTeam>(OnPlayerTeam, false);
             }
 
             // Ended without going through ExitToMenu (its scene was replaced some other way).
@@ -358,6 +380,9 @@ namespace PurrNet.Lobby
 
         private void OnGamePlayerJoined(PlayerID player, bool isReconnect, bool asServer)
         {
+            if (asServer)
+                ShareTeams(player);
+
             if (!asServer || _lobbyPlayers == null || player.isBot)
                 return;
 
@@ -370,6 +395,40 @@ namespace PurrNet.Lobby
 
             var nonce = _lobbyPlayers.Challenge(player, Time.unscaledTime);
             _manager.Send(player, new LobbyPlayerChallenge { nonce = nonce });
+        }
+
+        /// <summary>Server: tells everyone the new player's team, and the new player everyone else's.</summary>
+        private void ShareTeams(PlayerID joined)
+        {
+            if (!TryGetVerifiedTeam(joined, out var team))
+                return;
+
+            foreach (var (player, known) in _teams)
+                _manager.Send(joined, new PlayerTeam { player = player, team = known });
+
+            _teams[joined] = team;
+            _manager.SendToAll(new PlayerTeam { player = joined, team = team });
+            onTeamAssigned?.Invoke(joined, team);
+        }
+
+        private void OnPlayerTeam(PlayerID sender, PlayerTeam message, bool asServer)
+        {
+            // A host already has it from its own server.
+            if (_manager.isServer)
+                return;
+
+            _teams[message.player] = message.team;
+            onTeamAssigned?.Invoke(message.player, message.team);
+        }
+
+        private bool TryGetVerifiedTeam(PlayerID player, out int team)
+        {
+            team = 0;
+            return _manager && _manager.isServer
+                && _manager.authenticator is IProvideConnectionToPlayerID players
+                && _manager.playerModule.TryGetConnection(player, out var connection)
+                && players.TryGetPlayerID(connection, out var playerId)
+                && players.TryGetTeam(playerId, out team);
         }
 
         private void OnLocalGamePlayerReceivedID(PlayerID player)
