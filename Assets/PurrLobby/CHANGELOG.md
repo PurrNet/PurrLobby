@@ -1,3 +1,10 @@
+# [2.0.0-beta.8](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.7...v2.0.0-beta.8) (2026-12-30)
+
+
+### Features
+
+* get a player's matchmaking team from GameSession ([d6810bd](https://github.com/PurrNet/PurrLobby/commit/d6810bdc8b18d563ad73f8c9556c1bf296fb8d8e))
+
 # [2.0.0-beta.7](https://github.com/PurrNet/PurrLobby/compare/v2.0.0-beta.6...v2.0.0-beta.7) (2026-12-28)
 
 
