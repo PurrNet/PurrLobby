@@ -39,9 +39,24 @@ the provider's waits do not depend on timer threads.
 The shape is set on the dashboard as **teams × players per team** (up to 16
 players), not here: 1 × 4 is four-player co-op, 2 × 5 is 5v5, 8 × 1 is an
 eight-player free-for-all, 4 × 2 is four duos. Whether a match may start with
-fewer or smaller teams after a wait is set there too. In game, read what the
-match actually started with from `currentMatch.teams` (one entry per team),
-and each connection's team index from the authenticator's `TryGetTeam`.
+fewer or smaller teams after a wait is set there too.
+
+## Get a player's team
+
+In game, on the server and on every client:
+
+```csharp
+if (GameSession.instance.TryGetTeam(player, out var team)) { /* 0, 1, 2... */ }
+```
+
+On a client the team arrives just after the player joins, so to react to it use
+`GameSession.instance.onTeamAssigned` (player, team). The server verified it with
+the matchmaking service: a client can't pick its own. Lobbies have no teams, and
+neither has `LobbyMatchmaker`: there it returns false, or team 0 for everyone on
+a server PurrNet started.
+
+Before the game loads, for a loading screen, `currentMatch.teams` on the
+matchmaking provider has one entry per team with the players' service IDs.
 
 ## Set up the menu
 
