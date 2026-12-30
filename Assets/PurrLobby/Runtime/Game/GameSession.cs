@@ -60,6 +60,27 @@ namespace PurrNet.Lobby
         /// <summary>The game's host migration, if it has one. See <see cref="IHostMigration"/>.</summary>
         public static IHostMigration hostMigration { get; set; }
 
+        /// <summary>
+        /// Optional. How the game goes back to its menu when a session ends, set by the game. Without one (the
+        /// default), the session loads the menu scene in Single mode, which replaces every loaded scene. A game that
+        /// keeps its menu scene loaded under the game scene (additive scenes, a persistent bootstrap scene) sets one
+        /// to unload the game scene and show its menu again instead.
+        /// </summary>
+        public interface IMenuReturn
+        {
+            /// <summary>
+            /// Called once at the end of <see cref="LeaveToMenu"/>, <see cref="GameEnded"/> and every other exit,
+            /// after the session stopped the network and left the lobby, and only on a player (never on a
+            /// dedicated server). <paramref name="menuScene"/> is the scene the session would load, and can be empty.
+            /// Return true to take over the return: the session then loads nothing. Return false to let the
+            /// session load the menu scene as without a handler. The handler may start async work and return at once.
+            /// </summary>
+            bool TryReturnToMenu(GameSession session, string menuScene, GameExitReason reason);
+        }
+
+        /// <summary>The game's own way back to the menu, if it has one. See <see cref="IMenuReturn"/>.</summary>
+        public static IMenuReturn menuReturn { get; set; }
+
         /// <summary>How long a client waits for a migration to start after losing the host.</summary>
         private const float HostMigrationStartWait = 1.5f;
 
@@ -95,6 +116,7 @@ namespace PurrNet.Lobby
             _byScene.Clear();
             instance = null;
             hostMigration = null;
+            menuReturn = null;
         }
 
         /// <summary>True while reconnect attempts are in progress after an unexpected disconnect.</summary>
@@ -585,6 +607,19 @@ namespace PurrNet.Lobby
             {
                 Debug.Log($"`GameSession` ended on a dedicated server ({reason}); skipping menu load.", this);
                 return;
+            }
+
+            if (menuReturn != null)
+            {
+                try
+                {
+                    if (menuReturn.TryReturnToMenu(this, _menuScene, reason))
+                        return;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e, this);
+                }
             }
 
             if (string.IsNullOrEmpty(_menuScene))
